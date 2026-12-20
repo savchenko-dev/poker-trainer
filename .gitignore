@@ -2,3 +2,7 @@ node_modules
 dist
 .omc
 server/data
+
+.omx/
+.omx-state-locks/
+.omx-state-locks.identity.json

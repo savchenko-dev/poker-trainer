@@ -156,3 +156,19 @@ a.card:active,
   font-size: var(--fs-xs);
   color: var(--text-muted);
 }
+
+.tournament {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  text-decoration: none;
+  color: var(--text);
+}
+
+.tournament strong {
+  color: var(--accent);
+  font-size: var(--fs-lg);
+}

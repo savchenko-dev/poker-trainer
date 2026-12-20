@@ -225,6 +225,9 @@ export const en = {
   explanations,
   tip,
   home: {
+    tournamentPath: 'en/',
+    tournamentTitle: 'Play with friends',
+    tournamentBlurb: 'Tournament clock, chip stacks and points standings →',
     title: 'Poker Math Trainer',
     lead: 'Short drills that teach the math behind every call.',
     streakAria: (n: number) => `${n}-day streak. Open stats`,

@@ -56,6 +56,11 @@ export function Home() {
         <span className={`button-primary ${styles.cta}`}>{home.play}</span>
       </Link>
 
+      <a href={`/tournament/${t.home.tournamentPath}index.html`} className={styles.tournament}>
+        <strong>{home.tournamentTitle}</strong>
+        <span>{home.tournamentBlurb}</span>
+      </a>
+
       <section>
         <h2 className={styles.section}>{home.math}</h2>
         <ul className={styles.grid}>

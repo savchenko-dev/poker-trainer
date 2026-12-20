@@ -1,0 +1,208 @@
+/* The bank is separate from the timer and can be opened in presentation mode. */
+#openCash{color:#f1daac;background:#29261f;border:1px solid #4e4633;padding-inline:14px}
+#openCash:hover{background:#353022}
+#openCash>span{display:inline}
+@media(max-width:1230px){#audio span,#reset span{display:none}}
+@media(max-width:980px){#settings span{display:none}}
+@media(max-width:872px) and (min-width:761px){#showGuide .guideSuffix{display:none}}
+@media(max-width:760px){
+  #openCash{padding-inline:10px;font-size:.9rem;gap:6px}
+  #showGuide .guideSuffix{display:none}
+}
+@media(max-width:615px){
+  .brand h1{position:absolute;width:1px;height:1px;clip-path:inset(100%);overflow:hidden}
+  .tools{flex:1}
+  #settings{margin-right:auto}
+  #settings svg{display:block}
+  #settings span{display:inline}
+}
+@media(max-width:484px){
+  #settings span{display:none}
+  #showGuide,#openCash{padding-inline:9px;font-size:.875rem}
+  #settings{margin-left:auto}
+  .tools{gap:3px}
+}
+@media(max-width:391px){
+  .brand{display:none}
+  #showGuide,#openCash{padding-inline:8px;gap:5px}
+  #showGuide{margin:0}
+  .tools{gap:2px;justify-content:space-between}
+}
+@media(max-width:350px){
+  #showGuide svg,#openCash svg{display:none}
+  #settings{margin-inline:0}
+}
+body:has(#cash[open]){overflow:hidden}
+#cash{--g:25px;padding:0;background:#101a1b;overflow:hidden;width:min(800px,calc(100% - 26px));max-width:none;max-height:94vh;max-height:min(94dvh,950px);height:864px}
+#cash[open]{display:flex;flex-direction:column}
+#cash [hidden]{display:none!important}
+#cash button{touch-action:manipulation}
+#cash input,#cash select,#cash textarea{
+  display:block;width:100%;min-width:0;max-width:100%;height:42px;border:1px solid #394e4b;
+  border-radius:9px;background:#0a1314;color:#f3f8f6;font:inherit;font-size:1rem;
+  padding:0 10px;letter-spacing:-.02em;font-variant-numeric:tabular-nums
+}
+#cash input::placeholder{color:#8b9d9a}
+#cash select{appearance:none;padding-right:30px;white-space:nowrap;text-overflow:ellipsis;
+  background-image:linear-gradient(45deg,transparent 50%,#a4c1b8 50%),linear-gradient(135deg,#a4c1b8 50%,transparent 50%);
+  background-size:6px 6px,6px 6px;background-position:calc(100% - 16px) center,calc(100% - 10px) center;background-repeat:no-repeat}
+#cash input:focus,#cash select:focus{outline:2px solid var(--green);outline-offset:1px}
+#cash [aria-invalid=true]{border-color:#f3ac83}
+#cash h3{margin:0;font-size:1.1rem;letter-spacing:-.028em}
+#cash label{min-width:0;display:block;color:#c6d4d2;font-size:.91rem}
+.cash-head,.cash-foot,.cash-cta,.cash-strip,.cash-tabs,.cash-choices,.cash-presets,.edit-place{display:flex;align-items:center;gap:10px}
+.cash-head,.cash-foot{flex:none;padding:11px var(--g);background:#172323;justify-content:space-between}
+.cash-head{border-bottom:1px solid #2b3b38}
+#cashTitle{padding:0;font-size:1.31rem}
+#cashClock{margin-left:auto;color:var(--green);font-size:1.1rem;font-weight:700;letter-spacing:-.045em}
+.cash-stats{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:12px;padding:20px var(--g) 12px}
+.cash-stats>div{min-width:0;display:flex;flex-direction:column;gap:5px;padding-left:18px;border-left:1px solid #314743}
+.cash-stats>div:first-child{padding:0;border:0}
+.cash-stats small{color:#a5b9b4;font-size:.875rem}
+.cash-stats strong{font-size:clamp(1.1rem,2.6vw,1.61rem);letter-spacing:-.043em;line-height:1.19;overflow-wrap:anywhere}
+#potValue{color:var(--green)}
+.cash-tabs{padding:0 var(--g);border-bottom:1px solid #30433f;gap:27px}
+.cash-tabs button{min-height:48px;padding:1px 4px 0;color:#a5b5b3;font-weight:700;border-bottom:3px solid transparent}
+.cash-tabs button[aria-pressed=true]{border-color:var(--green);color:var(--green)}
+#cashScroll{padding:20px var(--g) 24px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#476059 transparent;overflow-wrap:anywhere}
+.cash-fields{display:grid;grid-template-columns:1fr 1fr .7fr;gap:14px}
+.cash-fields input,.cash-fields select{margin-top:6px}
+.cash-tip{font-size:.89rem;color:#abbebb;line-height:1.5;margin-top:10px}
+.cash-strip{justify-content:space-between;margin:17px 0 8px;flex-wrap:wrap;gap:6px}
+.cash-strip span{font-size:.9rem;color:#b2c8c0}
+.cash-strip button,.edit-place button,#syncBook{color:var(--green);font-size:.92rem;padding:6px 10px;border-radius:8px;min-height:36px;background:#19352c}
+.cash-strip button:not(:disabled):hover,.edit-place button:not(:disabled):hover,#syncBook:hover{background:#25473c}
+#cash button:disabled{opacity:.38}
+.fee-grid,.prize-grid,.final-grid,.tx{display:grid;align-items:center;gap:14px}
+.fee-grid{grid-template-columns:minmax(0,1.48fr) 112px minmax(0,.83fr) minmax(140px,1fr)}
+.fee-labels span:nth-child(2){text-align:center}
+.fee-labels span:nth-child(3),.fee-total{text-align:right}
+.fee-row,.prize-grid.award-row,.result-line,.tx,.sum-line{padding:8px 0;border-top:1px solid #293a38}
+.fee-total,.award-value,.result-line strong,.tx strong{overflow-wrap:anywhere;letter-spacing:-.03em}
+#cash .fee-name{display:flex;gap:7px;align-items:center}
+.fee-name span{min-width:18px;color:#8da6a1;font-size:.85rem;text-align:center}
+.fee-step{display:flex;align-items:center;justify-content:space-between;gap:3px}
+.fee-step button,.fee-paid button{height:37px;min-width:36px;background:#1b2929;color:#c9d7d3;border:1px solid #344744;border-radius:10px}
+.fee-step button{font-size:1.24rem}
+.fee-step button:enabled:hover,.fee-paid button:hover,#cashFile:hover{background:#283c38}
+.fee-paid{display:flex;align-items:center;gap:6px}
+.fee-paid button{flex:none;color:#99afa9}
+.fee-paid button[aria-pressed=true]{background:#154436;border-color:#2c8060;color:#8df7bf}
+.cash-labels,.fee-labels{font-size:.86rem;color:#afc2be;padding:6px 0 9px}
+.cash-choices,.cash-presets{margin:14px 0;flex-wrap:wrap;gap:7px}
+.cash-choices button,.cash-presets button{padding:9px 12px;min-height:40px;background:#1b2929;color:#d7e4e0;border-radius:10px;border:1px solid #344744;font-size:.94rem}
+.cash-choices button{font-weight:700;flex:1}
+.cash-presets button{font-size:.875rem}
+.cash-choices button[aria-pressed=true],.cash-presets button[aria-pressed=true]{background:#173c30;color:#83eeb7;border-color:#397e65}
+.place-grid{grid-template-columns:56px minmax(0,1.75fr) minmax(75px,.6fr) minmax(0,.95fr)}
+.place-rank{display:grid;place-items:center;background:#1e3230;color:#cce8dd;width:31px;height:31px;border-radius:50%}
+.award-row:nth-child(-n+4) .place-rank{background:#403521;color:#f1d294}
+.split-grid{grid-template-columns:minmax(0,1.5fr) minmax(90px,1fr) minmax(0,1fr)}
+.prize-grid>span:last-child,.prize-grid>strong:last-child,.final-grid>:not(:first-child){text-align:right}
+.prize-grid>strong:last-child{color:#a1edcb}
+.edit-place{margin:9px 0 14px;gap:8px}
+#prizeBalance{font-weight:700;margin-top:14px}
+#feeError:not(:empty),#prizeError:not(:empty),.cash-warn{margin-top:13px;line-height:1.5;color:#ffd5a3;font-size:.93rem}
+.cash-warn{padding:11px 14px;background:#2d291e;border:1px solid #4c422f;border-radius:12px;margin:0 0 14px}
+#cashResults .cash-strip{margin-top:0}
+.final-grid{grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr));gap:9px}
+.final-grid>*{min-width:0;overflow-wrap:anywhere}
+.result-line,.sum-line{padding:12px 0}
+.sum-line{color:#d3e5de}
+.profit{color:var(--green)}
+.loss{color:#ffa690}
+#settlement:not(:empty),#history:not(:empty){margin-top:22px}
+#settlement p,#history h3{margin:6px 0 12px}
+.tx{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 110px}
+.tx>strong{text-align:right;color:#e0f5ec}
+.tx>span>span{color:var(--green);margin-inline:4px}
+.tx button{border-radius:9px;border:1px solid #3b5e53;background:#19372d;color:var(--green);min-height:40px;font-size:.91rem}
+#history .tx button{color:#d7e4e0;background:transparent;border-color:#364e49}
+.tx button:hover{background:#26513f}
+#cash .cash-foot{border-top:1px solid #304642}
+.cash-foot button{border-radius:11px;min-height:44px;padding:0 16px}
+#cashAction,#cashAccept{background:var(--green);color:#092820;font-weight:700}
+#cashAction:hover,#cashAccept:hover{background:#93ffcd}
+#newBook{color:#afbfbd;padding:0 5px;font-size:.93rem}
+#newBook:hover{color:#fff}
+#cashFile,#cashCancel{border:1px solid #445952}
+#cashConfirmBody{margin:14px 0 18px;line-height:1.55;color:#c6d3d0}
+#cashConfirmTitle{padding-right:0}
+#copyFallback{margin-top:12px}
+#cash #cashText{display:block;height:160px;resize:vertical;margin-top:8px;padding:10px}
+@media(max-width:650px){
+  #cash{width:calc(100% - 12px);border-radius:16px;--g:14px;max-height:97vh;max-height:97dvh;height:97dvh}
+  .cash-head,.cash-foot{padding-block:7px}
+  #cashTitle{font-size:1.15rem}
+  .cash-stats{padding-block:13px 8px;grid-template-columns:1.1fr .94fr 1fr;gap:7px}
+  .cash-stats>div{padding-left:8px}
+  .cash-stats small{font-size:.79rem;line-height:1.22;min-height:2.44em;display:flex;align-items:flex-end}
+  .cash-stats strong{font-size:clamp(.95rem,3.9vw,1.2rem)}
+  .cash-tabs{gap:14px}
+  .cash-tabs button{padding-inline:1px;min-height:43px;font-size:.965rem}
+  #cashScroll{padding-block:14px}
+  .cash-fields{grid-template-columns:1fr 1fr .86fr;gap:8px}
+  #cash label{font-size:.84rem}
+  #cash input,#cash select{padding-left:7px}
+  #cash input{padding-right:6px}
+  #cash select{padding-right:23px;background-position:calc(100% - 12px) center,calc(100% - 6px) center}
+  .cash-tip{font-size:.85rem}
+  .fee-labels{display:none}
+  .fee-grid.fee-row{grid-template-columns:minmax(0,1.4fr) minmax(132px,1fr);gap:8px 12px;padding-block:12px}
+  #cash .fee-name{gap:3px}
+  .fee-name span{min-width:15px;text-align:left}
+  .fee-step{justify-content:flex-end;gap:10px}
+  .fee-step button,.fee-paid button{height:39px;min-width:39px}
+  .fee-total{text-align:left;display:flex;flex-direction:column;gap:1px;padding-left:18px}
+  .fee-total:before{content:"К взносу";font-size:.78rem;color:#a8bcb7;font-weight:400}
+  .fee-paid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px}
+  .fee-paid:before{content:"Внесено";grid-column:1/-1;font-size:.78rem;color:#a8bcb7;margin:0 0 4px}
+  .fee-step:before{content:"Докупы";font-size:.78rem;color:#a8bcb7;margin-right:auto}
+  .cash-choices button{padding:8px 3px;font-size:.845rem}
+  .cash-presets{gap:6px}
+  .cash-presets button{flex:1 0 auto;min-height:38px;padding:6px;font-size:.84rem}
+  .cash-labels{font-size:.795rem}
+  .prize-grid{gap:6px}
+  .place-grid{grid-template-columns:39px minmax(0,1.5fr) 60px minmax(0,1fr)}
+  .place-rank{width:28px;height:28px;font-size:.875rem}
+  .split-grid{grid-template-columns:minmax(0,1.25fr) minmax(80px,1fr) minmax(0,1fr)}
+  .award-row,.result-line,.sum-line,.tx{font-size:.89rem}
+  .final-grid{gap:5px;grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,1fr))}
+  .tx{grid-template-columns:minmax(0,1fr) minmax(0,.72fr) 81px;gap:6px}
+  .tx button{font-size:.81rem}
+  .cash-cta{gap:6px}
+  .cash-foot{gap:4px}
+  .cash-foot button,#newBook{font-size:.86rem;padding:0 10px}
+  #newBook{padding:0 1px}
+}
+@media(max-width:430px){
+  #cash{--g:12px}
+  .fee-grid.fee-row{grid-template-columns:minmax(0,1fr) 145px;column-gap:8px}
+  .fee-step{gap:7px}
+  .fee-step:before{font-size:.73rem}
+  .fee-step button,.fee-paid button{min-width:36px}
+}
+@media(max-width:365px){
+  #cash{--g:9px}
+  .fee-grid.fee-row{grid-template-columns:minmax(0,1fr) 130px}
+  .fee-step{gap:5px}
+  .fee-step button,.fee-paid button{min-width:32px}
+  .cash-choices{gap:4px}
+  .cash-choices button{font-size:.78rem}
+  .cash-foot button,#newBook{font-size:.79rem;padding-inline:6px}
+  .cash-stats small,.cash-labels{font-size:.755rem}
+  .place-grid{grid-template-columns:35px minmax(0,1.5fr) 54px minmax(0,.94fr)}
+}
+@media(max-height:480px) and (orientation:landscape){
+  #cash{height:100dvh;max-height:100dvh;--g:14px}
+  .cash-head,.cash-foot{padding-block:2px}
+  .cash-stats{padding-block:4px}
+  .cash-stats>div{flex-direction:row;align-items:center}
+  .cash-stats strong{font-size:1rem}
+  .cash-stats small{min-height:0}
+  .cash-tabs button{min-height:35px}
+  #cashScroll{padding-block:10px}
+}
+#cashBadge{font-size:.88rem;font-weight:700;border-left:1px solid #61573d;padding-left:9px;margin-left:1px;white-space:nowrap}
+@media(max-width:1380px){#cashBadge{display:none}}
+@media(min-width:1381px){#audio span,#reset span{display:none}}

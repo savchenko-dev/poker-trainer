@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Покерный таймер</title>
+  <meta name="theme-color" content="#0b1012">
+  <meta name="description" content="Крупный таймер для живого турнира по холдему. Текущие и следующие блайнды, 15-минутные уровни, перерыв и звуковой сигнал.">
+  <link rel="icon" type="image/svg+xml" href="mark.svg">
+  <link rel="preload" href="700Bold.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="table.webp" as="image" media="(min-width: 561px)">
+  <link rel="preload" href="mobile.webp" as="image" media="(max-width: 560px)">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="cash.css">
+  <link rel="stylesheet" href="/tournament/integration.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
+   <symbol id="wallet" viewBox="0 0 24 24"><path d="M4 6.5 16 3a1 1 0 0 1 1 1v3M21 11V9a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2m-4-6h5v6h-5a3 3 0 0 1 0-6Zm0 3h.25"/></symbol>
+   <symbol id="checkPaid" viewBox="0 0 24 24"><path d="m5 12 4.5 5L19 7" stroke-width="2.35"/></symbol>
+   <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></symbol>
+   <symbol id="stackIcon" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="9" ry="3.6"/><path d="M3 6v12c0 2 4 3.6 9 3.6s9-1.6 9-3.6V6M3 12c0 2 4 3.6 9 3.6s9-1.6 9-3.6M8 9.3V15m8-5.7V15m-4 .6v6"/></symbol>
+   <symbol id="downloadIcon" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6"/></symbol>
+   <symbol id="sound" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2.6v6h2.9l5.5 5zM15.2 8.5a5 5 0 0 1 0 7M18 5.4a9 9 0 0 1 0 13.2"/></symbol>
+   <symbol id="silent" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2.6v6h2.9l5.5 5zM16 9l6 6m-6 0 6-6"/></symbol>
+   <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4a1 1 0 0 1 1-1h5m6 0h5a1 1 0 0 1 1 1v5m0 6v5a1 1 0 0 1-1 1h-5m-6 0H4a1 1 0 0 1-1-1v-5"/></symbol>
+   <symbol id="collapse" viewBox="0 0 24 24"><path d="M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6"/></symbol>
+   <symbol id="restart" viewBox="0 0 24 24"><path d="M3.8 10a8.4 8.4 0 1 1 1.6 7.4M3.5 4.7v5.7h5.7"/></symbol>
+   <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.5q0-3 2.6-1.6l13 7.5q2.5 1.6 0 3.2l-13 7.5Q5 22.5 5 19.5Z"/></symbol>
+   <symbol id="pause" viewBox="0 0 24 24"><g stroke="none" fill="currentColor"><rect x="5" y="3" width="5" height="18" rx="1.3"/><rect x="14" y="3" width="5" height="18" rx="1.3"/></g></symbol>
+   <symbol id="prev" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M19.8 5q0-2.6-2.2-1.2l-11 7q-1.9 1.2 0 2.4l11 7q2.2 1.4 2.2-1.2Z"/><path stroke-width="2.6" d="M4.5 5v14"/></symbol>
+   <symbol id="next" viewBox="0 0 24 24"><g transform="translate(24 0) scale(-1 1)"><path fill="currentColor" stroke="none" d="M19.8 5q0-2.6-2.2-1.2l-11 7q-1.9 1.2 0 2.4l11 7q2.2 1.4 2.2-1.2Z"/><path stroke-width="2.6" d="M4.5 5v14"/></g></symbol>
+   <symbol id="cup" viewBox="0 0 24 24"><path d="M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 9h1.8a3.3 3.3 0 1 1 0 6.6H17M6 3v2m4-2v2m4-2v2"/></symbol>
+   <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l3.5 2"/></symbol>
+   <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+  </svg>
+  <div class="shell">
+    <nav class="trainer-nav"><a href="/">← Тренажёр</a><button type="button" id="formatShortcut">Форматы игры</button><a href="/tournament/en/index.html" lang="en">English</a></nav>
+    <header>
+      <div class="brand"><img src="mark.svg" width="37" height="37" alt=""><h1>Покерный таймер</h1></div>
+      <div class="tools">
+        <button type="button" id="showGuide" class="tool" aria-haspopup="dialog" aria-controls="guide" aria-label="Стеки и правила">
+          <svg aria-hidden="true"><use href="#stackIcon"/></svg><span>Стеки<span class="guideSuffix"> и правила</span></span>
+        </button>
+        <button type="button" class="tool" id="openCash" aria-haspopup="dialog" aria-controls="cash" title="Банк очков" aria-label="Банк очков">
+          <svg aria-hidden="true"><use href="#wallet"/></svg><span>Банк</span><b id="cashBadge" hidden></b>
+        </button>
+        <button type="button" class="tool" id="settings" aria-haspopup="dialog" aria-controls="setup" title="Настройки турнира" aria-label="Настройки турнира">
+          <svg aria-hidden="true"><use href="#sliders"/></svg><span>Настройки</span>
+        </button>
+        <button type="button" id="audio" class="tool" aria-label="Звук" aria-pressed="true" title="Выключить звук">
+          <svg><use href="#sound"/></svg><span>Звук</span>
+        </button>
+        <button type="button" id="reset" class="tool" title="Сбросить таймер" aria-label="Сбросить таймер">
+          <svg><use href="#restart"/></svg><span>Сбросить</span>
+        </button>
+        <button type="button" id="screen" class="tool boxed" title="На весь экран (F)" aria-label="На весь экран" aria-pressed="false">
+          <svg><use href="#expand"/></svg><span>На весь экран</span>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="table" aria-label="Таймер уровня">
+        <div class="art"></div>
+        <div class="console">
+          <div class="level-line"><i></i><h2 id="level">Уровень 1 из 15</h2><i></i></div>
+          <button id="time" title="Изменить оставшееся время" type="button" aria-label="Изменить оставшееся время">
+            <span id="min">15</span><span class="colon">:</span><span id="sec">00</span>
+          </button>
+          <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+          <div class="stakes">
+            <div><span class="key" id="nowLabel">Блайнды</span><strong id="current">10 <em>/</em> 20</strong></div>
+            <div><span class="key" id="thenLabel">Далее</span><strong id="upcoming">15 <em>/</em> 30</strong></div>
+          </div>
+          <div class="buttons">
+            <button type="button" class="round" title="Предыдущий уровень" aria-label="Предыдущий уровень" id="back" disabled><svg><use href="#prev"/></svg></button>
+            <button type="button" class="primary" id="start" aria-keyshortcuts="Space"><svg><use href="#play"/></svg><span>Старт</span></button>
+            <button type="button" class="round" title="Следующий уровень" aria-label="Следующий уровень" id="forward"><svg><use href="#next"/></svg></button>
+          </div>
+        </div>
+        <div class="wide-info"><svg><use href="#cup"/></svg><span></span></div>
+      </section>
+      <section id="schedule" aria-labelledby="scheduleTitle">
+        <div class="schedule-head">
+          <h2 id="scheduleTitle">Расписание блайндов</h2>
+          <div class="summary">
+            <span class="duration"><svg><use href="#clock"/></svg><span class="durationTitle">Уровень</span> <b id="length">15 мин</b></span>
+            <span class="until"><svg><use href="#cup"/></svg><span id="untilLabel">До перерыва</span> <b id="until">01:30:00</b></span>
+          </div>
+        </div>
+        <div class="schedule-wrap">
+          <table>
+            <thead>
+              <tr><th scope="col">Уровень</th><th scope="col">Время <span>от начала</span></th><th scope="col" class="smallblind">Малый блайнд</th><th scope="col" class="bigblind">Большой блайнд</th><th scope="col" class="mobile-blinds">Блайнды</th></tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="foot">Блайнды меняются со следующей раздачи. Через 4 часа автоматически начнутся два запасных уровня по 10 минут.</p>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="cash" aria-labelledby="cashTitle">
+    <div class="cash-head">
+      <h2 id="cashTitle">Банк очков</h2>
+      <span id="cashClock"></span>
+      <button type="button" id="cashClose" class="dismiss" autofocus aria-label="Закрыть банк"><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="cash-stats">
+      <div><small>Призовой банк</small><strong id="potValue"></strong></div>
+      <div><small id="gotLabel">Сдано в общий резерв</small><strong id="gotValue"></strong></div>
+      <div><small id="dueLabel">Вне резерва</small><strong id="dueValue"></strong></div>
+    </div>
+    <div class="cash-tabs" role="group" aria-label="Разделы банка">
+      <button type="button" data-pane="fees" aria-controls="feesPane">Взносы</button>
+      <button type="button" data-pane="prizes" aria-controls="prizesPane">Начисление</button>
+      <button type="button" data-pane="totals" aria-controls="totalsPane">Итоги</button>
+    </div>
+    <div id="cashScroll">
+      <p id="cashStorage" class="cash-warn" hidden></p>
+      <div class="cash-warn" id="cashMismatch" hidden><span id="mismatchText"></span> <button type="button" id="syncBook">Обновить</button></div>
+      <section id="feesPane" aria-label="Взносы">
+        <p class="points-note">Только игровые очки</p>
+        <div class="cash-fields">
+          <label>Вход<input type="text" id="entryFee" data-price="entry" inputmode="decimal" autocomplete="off" placeholder="Сумма" maxlength="16"></label>
+          <label>Один докуп<input type="text" id="buyFee" data-price="rebuy" inputmode="decimal" autocomplete="off" placeholder="Как вход" maxlength="16"></label>
+
+        </div>
+        <p class="cash-tip">В банк входят все входы и отмеченные докупы. В «Внесено» укажите, сколько уже сдали в общий резерв. Если рассчитываетесь в конце, оставьте поля пустыми.</p>
+        <div class="cash-strip"><h3 id="cashRosterTitle"></h3><button type="button" id="collectAll">Все внесли</button></div>
+        <div class="fee-grid fee-labels" aria-hidden="true"><span>Игрок</span><span>Докупы</span><span>К взносу</span><span>Внесено</span></div>
+        <div id="feeRows"></div>
+        <p id="feeError" role="status"></p>
+        <p class="cash-tip" id="rebuyHelp"></p>
+        <p class="cash-tip">Банк сохраняется в этом браузере. Редактируйте его только в одной вкладке. Сброс таймера не удаляет записи.</p>
+      </section>
+      <section id="prizesPane" aria-label="Начисление" hidden>
+        <h3>Как разделить банк</h3>
+        <div id="cashModes" class="cash-choices">
+          <button type="button" data-mode="places">По местам</button>
+          <button type="button" data-mode="chips">По фишкам</button>
+          <button type="button" data-mode="manual">Вручную</button>
+        </div>
+        <div id="prizeEditor"></div>
+        <p id="prizeBalance" role="status"></p>
+        <p id="prizeError"></p>
+      </section>
+      <section id="totalsPane" aria-label="Итоговый расчёт" hidden>
+        <div id="cashResults"></div>
+        <div id="settlement"></div>
+        <div id="history"></div>
+        <p class="cash-tip">Все расчёты ведутся в игровых очках.</p>
+      </section>
+      <div id="copyFallback" hidden><label>Текст для копирования<textarea readonly id="cashText"></textarea></label></div>
+    </div>
+    <div class="cash-foot">
+      <button type="button" id="newBook">Новый банк</button>
+      <div class="cash-cta"><button type="button" id="cashFile" hidden>Скачать</button><button type="button" id="cashAction">К начислениям</button></div>
+    </div>
+  </dialog>
+  <dialog id="cashConfirm" aria-labelledby="cashConfirmTitle">
+    <h2 id="cashConfirmTitle"></h2>
+    <p id="cashConfirmBody"></p>
+    <div class="actions"><button type="button" id="cashCancel" autofocus>Отмена</button><button type="button" id="cashAccept"></button></div>
+  </dialog>
+  <dialog id="setup" aria-labelledby="setupTitle">
+    <form id="setupForm" novalidate>
+      <div class="setup-head">
+        <h2 id="setupTitle">Настройки турнира</h2>
+        <button type="button" class="dismiss" aria-label="Закрыть настройки" id="setupClose" autofocus><svg><use href="#close"/></svg></button>
+      </div>
+      <div class="setup-body">
+        <section class="inputs">
+          <div class="format-picker">
+            <label for="format">Формат турнира</label>
+            <select id="format"></select>
+            <p id="formatRules" class="hint"></p>
+          </div>
+          <div class="form-line">
+            <label>Игроков<input id="people" type="number" inputmode="numeric" min="2" max="100"></label>
+            <label>Часов<input id="hours" type="number" inputmode="numeric" min="0" max="24"></label>
+            <label>Минут<input id="mins" type="number" inputmode="numeric" min="0" max="59"></label>
+          </div>
+          <p class="hint">Общее время включает перерыв.</p>
+          <div class="setup-title"><h3>Ваш набор фишек</h3><button id="example" type="button">Вернуть пример</button></div>
+          <p class="hint">Укажите, сколько фишек каждого номинала есть в наборе. Код можно оставить пустым.</p>
+          <div class="chip-line column-names" aria-hidden="true"><span>Цвет</span><span>Код</span><span>Номинал</span><span>Шт.</span></div>
+          <div id="inventory"></div>
+          <button id="addDenom" type="button">＋ Добавить номинал</button>
+          <div class="setup-title"><h3>Темп игры и докупы</h3></div>
+          <div class="form-line two">
+            <label>Уровень, мин<input id="levelMins" type="number" inputmode="numeric" min="5" max="60"></label>
+            <label>Перерыв, мин<input id="breakMins" type="number" inputmode="numeric" min="0" max="60"></label>
+            <label>Докупов на игрока<input id="rebuys" type="number" inputmode="numeric" min="0" max="3"></label>
+            <label>После уровня<input id="cutoff" type="number" min="1" inputmode="numeric" placeholder="Авто"></label>
+          </div>
+          <p class="hint">Перерыв и закрытие докупов — после указанного уровня. Чтобы убрать перерыв или докупы, поставьте 0 в нужном поле.</p>
+          <details id="manual"><summary>Задать стек и блайнды вручную</summary>
+            <div class="form-line two">
+              <label>Стек на игрока<input id="target" type="number" min="1" inputmode="numeric" placeholder="Авто"></label>
+              <label>Малый блайнд<input id="firstSmall" type="number" inputmode="numeric" min="1" placeholder="Авто"></label>
+            </div>
+            <p class="hint">Пустые поля рассчитываются автоматически. Большой блайнд вдвое больше малого.</p>
+          </details>
+        </section>
+        <aside class="result" aria-label="Предварительный расчёт"><h3>Расчёт турнира</h3><div id="preview"></div></aside>
+      </div>
+      <div id="startOver" hidden>Расписание изменилось. Сбросить таймер и начать с первого уровня?</div>
+      <div class="setup-foot">
+        <div id="feedback" role="status"></div>
+        <div class="setup-actions"><button type="button" id="discard">Отмена</button><button type="submit" id="commit">Применить</button></div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="modal" aria-labelledby="modalTitle">
+    <form id="form">
+      <button class="close" type="button" title="Закрыть" aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+      <h2 id="modalTitle"></h2>
+      <p id="info"></p>
+      <div id="edit" hidden>
+        <div class="fields">
+          <label><input id="minutes" inputmode="numeric" autocomplete="off" maxlength="2" required pattern="[0-9]{1,2}" aria-label="Минуты">минуты</label>
+          <span>:</span>
+          <label><input id="seconds" inputmode="numeric" autocomplete="off" maxlength="2" required pattern="[0-9]{1,2}" aria-label="Секунды">секунды</label>
+        </div>
+        <p class="error" role="alert"></p>
+      </div>
+      <div class="actions">
+        <button type="button" class="cancel">Отмена</button>
+        <button type="submit" id="apply"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="guide-head">
+      <h2 id="guideTitle">Стеки и правила</h2>
+      <button type="button" id="closeGuide" aria-label="Закрыть памятку" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <div class="guide-body" tabindex="0" role="region" aria-label="Памятка по турниру">
+      <p class="game-type">Безлимитный техасский холдем без анте</p>
+      <p class="game-meta"></p>
+      <div class="stack-summary" id="stackSummary"></div>
+      <div class="sheet-scroll"><table class="chips" aria-label="Состав стартового стека">
+        <thead><tr><th scope="col">Номинал</th><th scope="col">На игрока</th><th scope="col">Сумма</th><th scope="col">На стол</th></tr></thead>
+        <tbody id="stackRows"></tbody>
+        <tfoot id="stackTotals"></tfoot>
+      </table></div>
+      <h3>Докупы <span id="rebuyStatus"></span></h3>
+      <p id="buyRules"></p><p id="pool"></p>
+      <details id="stockDetails">
+        <summary>Резерв и остаток фишек</summary>
+        <div class="sheet-scroll"><table class="chips" aria-label="Использование набора">
+          <thead><tr><th scope="col">Номинал</th><th scope="col">Всего</th><th scope="col">На стол</th><th scope="col">Резерв</th><th scope="col">Остаток</th></tr></thead>
+          <tbody id="stockRows"></tbody>
+        </table></div>
+      </details>
+      <h3>Блайнды и перерыв</h3>
+      <p id="blindRules"></p><p id="extraRules"></p>
+      <details id="guideSchedule">
+        <summary>Все уровни блайндов</summary>
+        <table aria-label="Расписание блайндов для просмотра">
+          <thead><tr><th scope="col">Уровень</th><th scope="col">От старта</th><th scope="col">Блайнды</th></tr></thead>
+          <tbody id="guideRows"></tbody>
+        </table>
+      </details>
+    </div>
+    <div class="guide-foot">
+      <div class="live-time"><strong id="miniTime"></strong><span id="miniStakes"></span></div>
+      <a id="savePdf" href="#" download="poker.pdf"><svg aria-hidden="true"><use href="#downloadIcon"/></svg>Скачать PDF</a>
+    </div>
+  </dialog>
+  <div id="announce" class="sr" role="status"></div>
+  <script src="clock.js"></script>
+  <script src="/tournament/formats.js"></script>
+  <script src="settings.js"></script>
+  <script src="print-fonts.js"></script>
+  <script src="export.js"></script>
+  <script src="ledger.js"></script>
+  <script src="app.js"></script>
+  <script src="cash.js"></script>
+</body>
+</html>

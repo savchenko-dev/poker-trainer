@@ -1,0 +1,333 @@
+Авто|Auto
+Автосохранение недоступно. Скопируйте итоги перед закрытием страницы.|Autosave unavailable. Copy your results before closing this page.
+ББ|BB
+БЕЗЛИМИТНЫЙ ТЕХАССКИЙ ХОЛДЕМ    /    БЕЗ АНТЕ|NO-LIMIT TEXAS HOLD’EM    /    NO ANTE
+Банк|Points
+Банк очков|Points ledger
+Банк сохраняется в этом браузере. Редактируйте его только в одной вкладке. Сброс таймера не удаляет записи.|The ledger is saved in this browser. Edit it in one tab only. Resetting the clock keeps your records.
+Без докупов|No rebuys
+Без звука|Muted
+Безлимитный техасский холдем без анте|No-limit Texas hold’em without antes
+Блайнды|Blinds
+Блайнды и перерыв|Blinds and break
+Блайнды меняются со следующей раздачи.|New blinds apply from the next hand.
+Блайнды меняются со следующей раздачи. Через 4 часа автоматически начнутся два запасных уровня по 10 минут.|New blinds apply from the next hand. Two extra 10-minute levels follow the planned four hours.
+Блайнды растут быстро. Попробуйте более короткие уровни.|Blinds rise quickly. Try shorter levels.
+Большой блайнд|Big blind
+Большой блайнд достигает размера стека. Добавьте мелкие фишки или уменьшите блайнды.|The big blind reaches the stack size. Add smaller chips or lower the blinds.
+В банк входят все входы и отмеченные докупы. В «Внесено» укажите, сколько уже сдали в общий резерв. Если рассчитываетесь в конце, оставьте поля пустыми.|The point pool includes entries and listed rebuys. Enter points already contributed in “Contributed”. Leave blank to settle at the end.
+В каждом стеке больше 60 фишек. Можно выбрать меньший стек вручную.|Each stack contains more than 60 chips. You can manually select a smaller stack.
+В наборе|In set
+В общем резерве сейчас|In reserve now
+В резерве|In reserve
+В столбце «Докуп» — фишки на один докуп. Всего в резерве|The Rebuy column shows chips for one rebuy. Total reserve:
+Ваш набор фишек|Your chip inventory
+Введите время от 00:01 до|Enter a time from 00:01 to
+Введите выплату каждому игроку до вычета его взносов. Пустое поле означает нулевое начисление.|Enter points awarded to each player before subtracting contributions. Leave blank for zero.
+Введите итоговые стеки по номиналу. Вылетевшим можно оставить 0. Банк делится пропорционально фишкам.|Enter final stack values. Eliminated players have zero. The pool is divided proportionally to chip counts.
+Введите неотрицательные суммы выплат с точностью до двух знаков.|Enter nonnegative awards with up to two decimal places.
+Введите целое количество фишек по номиналу, без дробных значений.|Enter whole chip values, without fractions.
+Вернуть пример|Restore example
+Взносы|Contributions
+Взносы, отмеченные докупы, призы и переводы текущей игры будут очищены. Сохранятся имена и размеры взносов. Число мест возьмём из настроек турнира. Таймер не изменится.|Contributions, logged rebuys, awards and point transfers will be cleared. Names and entry values are kept. Seat count follows the tournament settings. The clock stays unchanged.
+Включить звук|Enable sound
+Вне резерва|Outstanding
+Внесено|Contributed
+Внесено,|Contributed,
+Время|Time
+Время вышло|Time is up
+Время докупов истекло. Можно внести пропущенные записи.|Rebuys are closed. You can record missed entries.
+Время на таймере|Time remaining
+Время от старта|Elapsed time
+Вручную|Manual
+Все взносы получены?|All points contributed?
+Все внесли|Mark all contributed
+Все расчёты ведутся в игровых очках.|All calculations use fictional game points.
+Все расчёты закрыты|All settled
+Все уровни блайндов|All blind levels
+Всего|Total
+Всё рассчитано|All settled
+Вход|Entry
+Вход —|Entry —
+Выберите игрока для каждого призового места.|Select a player for each finishing place.
+Выберите призёров и доли банка. Проценты можно изменить. Общая сумма — 100%.|Choose winners and point shares. Percentages can be edited. The total must be 100%.
+Выбрать|Select
+Выключить звук|Mute sound
+Далее|Next
+Длительность в минутах|Duration in minutes
+Длительность уровня|Level duration
+Для автоматического подбора оставьте поле пустым. Для ручного введите число больше нуля.|Leave blank for automatic selection. Enter a positive number for manual selection.
+Для каждого игрока будет отмечено полное внесение очков входа и докупов. Всего в общий резерв поступило|Every player will be marked as fully contributed. Total in reserve:
+Для такого набора много уровней. Увеличьте их длительность, чтобы замедлить рост блайндов.|Many levels for this chip inventory. Increase level duration to slow blind growth.
+До запасных уровней|Until extra levels
+До конца уровня|Level ends in
+До перерыва|Until break
+До продолжения|Until play resumes
+Добавить докуп,|Add rebuy,
+Добавить номинал|Add denomination
+Докуп|Rebuy
+Докупов на игрока|Rebuys per player
+Докупы|Rebuys
+Докупы до|Rebuys until
+Докупы на игрока|Rebuys per player
+Докупы отключены в настройках.|Rebuys are disabled in settings.
+Доля места|Place share
+Доля, %|Share, %
+Если за|If after
+Задать стек и блайнды вручную|Set stack and blinds manually
+Закрыты|Closed
+Закрыть|Close
+Закрыть банк|Close ledger
+Закрыть настройки|Close settings
+Закрыть памятку|Close guide
+Запасные уровни|Extra levels
+Звук|Sound
+Игра без докупов.|No rebuys.
+Игра без перерыва.|No break.
+Игрок|Player
+Игроков|Players
+Идёт отсчёт.|Clock running.
+Изменить время|Edit time
+Изменить оставшееся время|Edit remaining time
+Имя, место|Name, seat
+Использование набора|Chip inventory usage
+Итог|Net
+Итог — начисление за вычетом входа и докупов.|Net is awarded points minus entry and rebuy contributions.
+Итоги|Results
+Итоги ·|Results ·
+Итого|Total
+Итоговый расчёт|Final settlement
+К взносам|To contributions
+К взносу|Due
+К итогам|To results
+К начислениям|To awards
+К распределению|To distribute
+Как вход|Same as entry
+Как разделить банк|Divide the point pool
+Кнопки + и|The + and
+Код|Code
+Код и номинал|Code and value
+Количество игроков|Player count
+Количество фишек в наборе, строка|Chip count, row
+Крупный таймер для живого турнира по холдему. Текущие и следующие блайнды, 15-минутные уровни, перерыв и звуковой сигнал.|Live hold’em tournament clock with blinds, breaks and sound alerts.
+Кто кому передаёт очки|Point transfers
+Лимит —|Limit —
+Лишние|Excess:
+Мало мелких фишек. Для ставок может понадобиться размен.|Few small chips. You may need to make change during play.
+Малый блайнд|Small blind
+Место|Place
+Минут|Minutes
+Минуты|Minutes
+Можно обновить их по таймеру.|You can sync from the clock settings.
+На весь экран|Fullscreen
+На весь экран (|Fullscreen (
+На игрока|Per player
+На игрока —|Per player —
+На каждого с учётом резерва приходится не более|Available per player including reserve:
+На один докуп —|For one rebuy —
+На старте в игре|Starting total in play:
+На старте меньше 30 ББ. Для более глубокой игры добавьте мелкие фишки.|Under 30 BB at the start. Add smaller chips for deeper play.
+На стол|In play
+На стол —|In play —
+Настройки|Settings
+Настройки турнира|Tournament settings
+Настройки турнира изменились. В банке сохранены прежние параметры —|Tournament settings changed. The ledger kept the previous settings —
+Начисление|Award
+Не получилось раздать равные стеки с таким резервом. Сократите докупы или добавьте фишки.|Equal stacks are unavailable with this reserve. Reduce rebuys or add chips.
+Не получилось собрать такой стек с заданным резервом. Оставьте стек пустым для автоподбора.|Cannot make this stack with the reserve. Leave stack blank for automatic selection.
+Не удалось собрать стеки под эти блайнды. Оставьте малый блайнд пустым или проверьте номиналы.|Cannot construct stacks for these blinds. Leave small blind blank or check denominations.
+Не хватает|Missing:
+Не хватает фишек на стеки и докупы. Уменьшите число докупов или добавьте фишки.|Not enough chips for stacks and rebuys. Reduce rebuys or add chips.
+Нет|None
+Ни одного номинала не хватает на всех. Увеличьте количество фишек или уменьшите число игроков.|No denomination has enough chips for everyone. Add chips or reduce player count.
+Новые блайнды действуют со следующей раздачи. Запасные уровни отмечены звёздочкой.|New blinds apply from the next hand. Extra levels have an asterisk.
+Новый банк|New ledger
+Номинал|Value
+Номинал фишки|Chip value
+Нужно время хотя бы на два полных уровня. Уменьшите перерыв или длину уровня.|Allow at least two full levels. Shorten the break or level duration.
+Обновить|Sync
+Обновить параметры банка?|Sync ledger settings?
+Общее время включает перерыв.|Total time includes the break.
+Общий резерв|Shared reserve
+Один докуп|One rebuy
+Один докуп —|One rebuy —
+Один игрок не может занять два призовых места.|A player cannot occupy two finishing places.
+Оставшихся переводов нет.|No remaining point transfers.
+Осталось передать|Remaining transfers
+Осталось распределить|Left to distribute
+Остаток|Remaining
+От старта|From start
+Отключены|Disabled
+Открыты|Open
+Отмена|Cancel
+Отменить|Undo
+Отметить|Mark
+Отметить полный взнос|Mark contributed in full
+Отсчёт остановится. Банк очков сохранится. Снова будет первый уровень с блайндами|The clock will stop. The points ledger is kept. Return to level one with blinds
+Ошибка в балансе выплат|Award balance error
+Памятка по турниру|Tournament guide
+Пауза|Pause
+Первые блайнды|First blinds
+Первые блайнды —|First blinds —
+Перейти|Jump
+Перейти к началу этапа?|Jump to start of stage?
+Перейти к началу этого этапа|Jump to start of this stage
+Перейти:|Jump:
+Перерыв|Break
+Перерыв ·|Break ·
+Перерыв в минутах|Break in minutes
+Перерыв и закрытие докупов — после указанного уровня. Чтобы убрать перерыв или докупы, поставьте 0 в нужном поле.|Break and rebuy cutoff follow the selected level. Set break or rebuys to zero to disable them.
+Перерыв с|Break from
+Перерыв, мин|Break, min
+По местам|By place
+По фишкам|By chips
+Покер · Итоги игры|Poker · Game results
+Покерный таймер|Poker clock
+После перерыва|After break
+После потери всех фишек можно докупиться до|After losing all chips, rebuy until
+После сигнала ставьте новые блайнды со следующей раздачи.|After the alert, use new blinds from the next hand.
+После уровня|After level
+Последние по плану|Last planned blinds
+Последний основной уровень длится|Last planned level lasts
+Предварительный расчёт|Preview
+Предыдущий уровень|Previous level
+Призовой банк|Point pool
+Призовой банк —|Point pool —
+Призы рассчитаны от банка|Awards calculated from the pool of
+Призёр|Winner
+Призёр, место|Winner, place
+Применить|Apply
+Пробел)|Space)
+Проведённые расчёты|Completed transfers
+Проверьте параметры набора и турнира.|Check chip inventory and tournament settings.
+Проверьте суммы в столбце «Внесено». Допустимо до двух знаков после запятой.|Check the Contributed column. Up to two decimal places are supported.
+Проверьте числовые поля.|Check the number fields.
+Продолжить|Resume
+Пустые поля рассчитываются автоматически. Большой блайнд вдвое больше малого.|Blank values are calculated automatically. The big blind is twice the small blind.
+Разделы банка|Ledger sections
+Расписание блайндов|Blind schedule
+Расписание блайндов для просмотра|Blind schedule for reference
+Расписание изменилось. Сбросить таймер и начать с первого уровня?|The schedule changed. Reset the clock and start at level one?
+Распределение фишек|Chip distribution
+Расчёт турнира|Tournament preview
+Резерв|Reserve
+Резерв и остаток фишек|Chip reserve and leftovers
+С учётом всех докупов —|Including all rebuys —
+Сбросить|Reset
+Сбросить и применить|Reset and apply
+Сбросить таймер|Reset clock
+Сбросить таймер?|Reset clock?
+Свернуть|Exit fullscreen
+Сверх банка|Over pool
+Сдано в общий резерв|Contributed
+Сейчас|Now
+Секунды|Seconds
+Скачать|Download
+Скопировано|Copied
+Скопировать|Copy
+Следующий уровень|Next level
+Снять отметку о взносе|Unmark contribution
+Собрано до расчёта —|Contributed before settlement —
+Создать|Create
+Создать новый банк?|Create new ledger?
+Состав стартового стека|Starting stack breakdown
+Сохраним записи оставшихся игроков и пересчитаем банк. Удалённые места и их имена исчезнут.|Keep records of remaining players and recalculate the point pool. Removed seats and names will be lost.
+Сохранить|Save
+Старт|Start
+Стартовый стек|Starting stack
+Стек|Stack
+Стек на игрока|Stack per player
+Стеки|Stacks
+Стеки и правила|Stacks and rules
+Сумма|Total
+Сумма долей должна быть 100%. Сейчас|Shares must total 100%. Current:
+Сумма начислений должна совпасть с банком.|Awards must sum to the point pool.
+Сумма стеков должна совпасть с общим номиналом выданных фишек.|Stack values must sum to the value of all issued chips.
+Таймер остановлен.|Clock paused.
+Таймер уровня|Level clock
+Текст для копирования|Text to copy
+Темп игры и докупы|Pace and rebuys
+Только игровые очки|Fictional game points only
+Тренажёр|Trainer
+Турнир ·|Tournament ·
+У игрока «|Player “
+Убрать докуп,|Remove rebuy,
+Удалить номинал, строка|Remove denomination, row
+Уже внесённые очки учтены. Отмечайте только выполненные переводы.|Previously contributed points are included. Mark only completed point transfers.
+Уже передано|Already transferred
+Укажите количество очков за вход на вкладке «Взносы».|Set entry points in Contributions.
+Укажите от 1 до 20 номиналов.|Enter 1 to 20 chip denominations.
+Укажите положительную долю до 100% для каждого места.|Enter a positive share up to 100% for every place.
+Укажите сумму взноса и докупа с точностью до двух знаков после запятой.|Enter entry and rebuy points with up to two decimal places.
+Укажите часы от 0 до 24 и минуты от 0 до 59.|Enter hours from 0 to 24 and minutes from 0 to 59.
+Укажите, сколько фишек каждого номинала есть в наборе. Код можно оставить пустым.|Enter the number of each chip denomination in your inventory. Code is optional.
+Уменьшите стек, число докупов или выберите автоматический расчёт.|Reduce stack size or rebuys, or choose automatic calculation.
+Уровень|Level
+Уровень 1 из 15|Level 1 of 15
+Уровень перед перерывом или закрытием докупов|Level before break or rebuy cutoff
+Уровень сменился. Откройте таймер заново.|The level changed. Reopen the clock editor.
+Уровень, мин|Level, min
+Уровней|Levels
+Учтено|Recorded
+Фишка|Chip
+Фишки на стек и на один докуп|Chips per stack and rebuy
+Формат турнира|Tournament format
+Цвет|Color
+Цвет фишки|Chip color
+Часов|Hours
+Число фишек|Number of chips
+Чтобы сохранить прежний расчёт, скачайте итоги перед созданием нового банка.|To retain previous records, download the results before creating a new ledger.
+Шт.|Qty.
+взносы|contributions
+внесено|contributed
+внесено больше суммы входа и докупов. Проверьте взносы.|contributed more than their entry and rebuys. Check contributions.
+до|to
+докуп|rebuy
+докуп —|rebuy —
+докупа|rebuys
+докупов|rebuys
+запасной|extra
+и|and
+и правила|and rules
+игрок|player
+игрока|players
+игроков|players
+из|of
+итог|net
+конец докупов|rebuys close
+лимит докупов|rebuy limit
+меняют число докупов. Галочка отмечает полный взнос.|buttons adjust rebuys. The checkmark records the full contribution.
+мин|min
+мин.|min.
+минут|minutes
+минуты|minutes
+на игрока ·|per player ·
+на игрока.|per player.
+начисление|award
+нет победителя, запасные блайнды —|there is no winner, extra blinds are —
+от начала|from start
+от начала турнира.|from tournament start.
+от старта.|from start.
+от старта. Лимит на игрока —|from start. Limit per player —
+очк.|pts
+передаёт|transfers
+по|at
+по 10 мин.|10 min each.
+по номиналу.|by value.
+повторяется. Сложите количество в одной строке.|is duplicated. Combine the counts in one row.
+секунды|seconds
+стек|stack
+уровень|level
+уровней|levels
+уровня|levels
+фишек|chips
+фишка|chip
+фишки|chips
+целое число от|must be an integer from
+ч|h
+шт.|pcs
+шт. В резерв —|pcs. Reserve —
+шт. Остаток —|pcs. Left —
+Форматы игры|Game formats
+Не удалось восстановить банк. Можно начать новый расчёт.|The ledger could not be restored. You can start a new one.
+Банк изменился в другой вкладке. Повторите действие.|The ledger changed in another tab. Please retry.
