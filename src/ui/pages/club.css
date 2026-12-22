@@ -427,9 +427,9 @@
   display: grid; grid-template: auto minmax(0,1fr) / minmax(0,1fr);
   min-height: 0; padding: 0 clamp(10px,1.5vw,28px) 5px;
 }
-.club.playing header { width: 100%; max-width: 1540px; padding-block: clamp(4px,1dvh,12px); gap: 6px; }
-.club.playing header button { min-height: 34px; padding: 5px 10px; white-space: nowrap; }
-.club.playing .settingsToggle { font-size: 20px; line-height: 1; }
+.club.playing header { --header-control: 36px; width: 100%; max-width: 1540px; padding-block: clamp(4px,1dvh,12px); gap: 6px; }
+.club.playing header button { min-height: var(--header-control); padding: 5px 10px; white-space: nowrap; }
+.club.playing header .settingsToggle { display: grid; place-items: center; flex: none; width: var(--header-control); padding: 0; }
 .club.playing { font-family: var(--font-ui); }
 .club .room > section { display: flex; flex-direction: column; min-height: 0; }
 .club .arena { position: relative; flex: 1; container: arena / size; }
@@ -516,9 +516,8 @@
   .club aside :is(button,input) { min-height: 32px; padding-block: 5px; }
 }
 @media (max-width: 680px), (max-height: 720px) {
-  .club.playing header { padding-block: 4px; }
+  .club.playing header { --header-control: 34px; padding-block: 4px; }
   .club.playing header button { font-size: 13px; padding-inline: 7px; }
-  .club.playing .settingsToggle { font-size: 18px; }
   .club.playing .brand { white-space: nowrap; font-size: clamp(15px,4.8vw,22px); }
   .club .controls { min-height: 137px; gap: 4px; padding-block: 4px max(6px,env(safe-area-inset-bottom)); }
   .club .moves { gap: 6px; }
@@ -559,12 +558,14 @@
   .club .sizing > button { flex: auto; padding-inline: 4px; }
   .club .controls output:not(:empty) { left: 0; top: 0; bottom: auto; }
   .club .tableScroll { padding-inline: 10px; }
+  .club.playing .brand { font-size: clamp(15px,3vw,22px); }
   .club .reactions button { height: 28px; }
   .club .stakes { font-size: 11px; }
 }
 
 @media (max-width: 680px) and (min-height: 520px) {
-  .club.playing header button, .club .controls .turn button { min-height: 40px; min-width: 40px; }
+  .club.playing header button { min-width: var(--header-control); }
+  .club .controls .turn button { min-height: 40px; min-width: 40px; }
   .club .controls .moves > button, .club .controls .dealRow button { min-height: 44px; }
   .club .controls .sizing > *, .club .controls .reveal button, .club .dockHead :is(.myHand,.won) { min-height: 40px; }
   .club .sizing { gap: 4px; }
@@ -573,7 +574,7 @@
   .club .reactions button { height: clamp(38px,6.3dvh,48px); font-size: 21px; }
   .club aside :is(button,input), .club .settings :is(button,select) { min-height: 42px; }
   .club aside input, .club .settings :is(select,input), .club .lobby input { font-size: 16px; }
-  .club.playing header { padding-block: 8px 10px; }
+  .club.playing header { --header-control: 40px; padding-block: 8px 10px; }
   .club.playing .stakes { padding-inline: 3px; min-height: 28px; letter-spacing: .035em; }
   .club .tableScroll { padding-bottom: 8px; }
   .club .controls .moves > button, .club .controls .dealRow button { font-size: 16px; line-height: 1.18; }

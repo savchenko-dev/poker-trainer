@@ -131,7 +131,7 @@ export default function Club() {
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false), [copied, setCopied] = useState(false);
   const [draft, setDraft] = useState('');
-  const [motion, setMotion] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [motion, setMotion] = useState(true);
   const [large, setLarge] = useState(() => localStorage.getItem('clubLarge') === 'true');
   const [hideGuide, setHideGuide] = useState(() => localStorage.getItem('clubHideGuide') === 'true');
   const [history, setHistory] = useState(false);
@@ -278,7 +278,12 @@ export default function Club() {
         </button>
         {!(tournament && hand) && share}
         <button className="chatToggle" aria-expanded={panel === 'chat'} onClick={() => setPanel(panel === 'chat' ? null : 'chat')}>Чат</button>
-        <button aria-label="Настройки стола" className="settingsToggle" onClick={() => setPanel(panel === 'settings' ? null : 'settings')}>⚙</button>
+        <button aria-label="Настройки стола" className="settingsToggle" onClick={() => setPanel(panel === 'settings' ? null : 'settings')}>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+            <path d="M10.4 2h3.2l.6 2.6 1.5.6L18 3.8 20.2 6l-1.4 2.3.6 1.5 2.6.6v3.2l-2.6.6-.6 1.5 1.4 2.3-2.2 2.2-2.3-1.4-1.5.6-.6 2.6h-3.2l-.6-2.6-1.5-.6L6 20.2 3.8 18l1.4-2.3-.6-1.5-2.6-.6v-3.2l2.6-.6.6-1.5L3.8 6 6 3.8l2.3 1.4 1.5-.6Z" />
+            <circle cx="12" cy="12" r="3.3" />
+          </svg>
+        </button>
       </header>
     <div className="room" data-motion={motion} data-compact={hideGuide}>
       {!hideGuide && guideContent}
