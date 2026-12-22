@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { db, sync, backup } from './db.js';
+import { poker } from './poker.js';
 
 const port = Number(process.env.PORT ?? 8787);
 const maxBody = 1024 * 1024;
@@ -80,6 +81,17 @@ function parseSync(raw) {
 async function handle(req, res) {
   const { pathname } = new URL(req.url, 'http://localhost');
   if (req.method === 'GET' && pathname === '/api/health') return send(res, 200, { ok: true });
+  if (req.method === 'POST' && pathname === '/api/poker') {
+    const raw = await readBody(req);
+    let body;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      throw new HttpError(400, 'invalid json');
+    }
+    res.setHeader('cache-control', 'no-store');
+    return send(res, 200, poker(body));
+  }
   if (req.method !== 'POST' || pathname !== '/api/sync') return send(res, 404, { error: 'not found' });
 
   const userId = req.headers['x-user-id'];

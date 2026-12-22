@@ -12,7 +12,7 @@ import styles from './Home.module.css';
 const MATH_TYPES = [...POSTFLOP_TYPES, ...BLUFF_TYPES];
 
 export function Home() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { home } = t;
   const preflop: { key: TrainerKey; title: string; blurb: string }[] = [
     { key: 'preflopOpen', title: t.drillTitles.preflopOpen, blurb: home.blurbs.preflopOpen },
@@ -43,6 +43,11 @@ export function Home() {
           <span>{home.streakUnit(streak)}</span>
         </Link>
       </header>
+
+      <Link to="/play" className={styles.tournament}>
+        <strong>🍅 {lang === 'ru' ? 'Покер с друзьями' : 'Poker with friends'}</strong>
+        <span>{lang === 'ru' ? 'Онлайн за своим столом · 2–6 игроков' : 'Private online table · 2–6 players'}</span>
+      </Link>
 
       <Link to="/train/chain" className={styles.hero} onClick={start('chain')}>
         <span className={styles.badge}>{home.badge}</span>

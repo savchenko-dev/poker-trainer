@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useLang } from './i18n/LanguageContext';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { HandsProvider } from './state/HandsContext';
@@ -19,6 +19,8 @@ import { Settings } from './ui/pages/Settings';
 import { Stats } from './ui/pages/Stats';
 import { Trainer } from './ui/pages/Trainer';
 
+const Club = lazy(() => import('./ui/pages/Club'));
+
 export function App() {
   const { t } = useLang();
   useEffect(startSync, []);
@@ -33,6 +35,7 @@ export function App() {
               </a>
               <ErrorBoundary>
                 <Routes>
+                  <Route path="/play/:room?" element={<Suspense fallback="♠"><Club /></Suspense>} />
                   <Route path="/" element={<Home />} />
                   <Route path="/train/chain" element={<Trainer chain />} />
                   <Route path="/train/:type" element={<Trainer />} />

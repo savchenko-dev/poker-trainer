@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 450" fill="#ffda73">
+  <defs>
+    <path id="star" d="M0-23Q2-2 17 0Q2 2 0 23Q-2 2-17 0Q-2-2 0-23"/>
+    <g id="chip" stroke="#151e21" stroke-width="5">
+      <circle r="35" cy="6" fill="#b53224"/><circle r="35" fill="#ff5c44"/>
+      <circle r="29" stroke="#fff3cd" stroke-dasharray="11 12" stroke-width="9" fill="none"/>
+      <circle r="21" fill="#e34533" stroke-width="3"/><path d="M0-13 9 0 0 13-9 0Z" fill="#ffe5bf" stroke="none"/>
+    </g>
+  </defs>
+  <ellipse cx="273" cy="389" rx="188" ry="25" fill="#031e20" opacity=".65"/>
+  <use href="#star" x="85" y="146"/><use href="#star" x="433" y="64"/><use href="#star" x="490" y="318"/>
+  <use href="#star" transform="translate(113 113) scale(.5)"/><use href="#star" transform="translate(382 42) scale(.55)"/>
+  <use href="#chip" transform="translate(74 275) rotate(-35) scale(.84 .66)"/>
+  <g stroke="#142225" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="rotate(-9 246 235)">
+      <path d="M244 112C89 58 51 310 179 362Q207 375 237 367C375 420 450 203 348 128Q302 96 244 112" fill="#ff5139"/>
+      <path fill="#d42f2a" stroke="none" d="M137 312Q279 404 364 226Q349 399 237 363Q183 377 137 312"/>
+      <path d="M242 111Q216 62 176 78L199 98Q151 92 138 119L210 121 173 151Q228 147 246 127Q283 155 319 144L278 117 333 101Q303 81 266 99Q276 67 258 49L238 57Q253 82 242 111Z" fill="#7acc67"/>
+      <path d="M148 166Q136 175 132 190" fill="none" stroke="#ffb38b" stroke-width="12"/>
+      <path d="M148 211Q149 190 190 188L365 184 362 199Q353 253 318 249Q291 250 274 210L259 211Q251 256 216 254Q182 253 165 205Z" fill="#142225"/>
+      <path d="M199 224 220 202M221 224 238 206M306 219 324 199" fill="none" stroke="#7abbbc" stroke-width="8"/>
+      <path d="M195 271Q248 299 321 262C311 336 221 351 195 271Z" fill="#fff5d5"/>
+      <path d="M218 300Q262 312 312 282M190 278Q187 267 198 263" fill="none" stroke-width="4"/>
+    </g>
+    <g transform="translate(355 164) rotate(8)" fill="#fff5db">
+      <rect x="-7" y="-10" width="93" height="141" rx="9" transform="rotate(-19 40 122)"/>
+      <path fill="#182326" stroke="none" d="M-19 6Q-37 34-15 28L-14 35-2 31-8 26Q15 25-19 6"/>
+      <g transform="rotate(13 40 120)"><rect x="34" y="-15" width="94" height="141" rx="9"/>
+        <path d="M47 13 54-3 61 13M50 8H58" fill="none" stroke="#dd392a" stroke-width="4"/>
+        <path d="M81 91C7 43 70 21 81 48C94 20 153 45 81 91" fill="#ec4232" stroke="none"/>
+      </g>
+    </g>
+    <path d="M363 272C350 246 317 259 330 293C316 311 335 352 373 349C409 347 434 311 423 296Q417 288 406 290Q404 274 388 278Q382 262 363 272Z" fill="#fff5db"/>
+    <path d="M388 278 377 295M406 290 396 305" stroke-width="5"/>
+  </g>
+  <use href="#chip" transform="translate(137 378) scale(1 .55)"/><use href="#chip" transform="translate(137 364) scale(1 .55)"/>
+  <use href="#chip" transform="translate(417 374) rotate(23) scale(.9 .63)"/>
+</svg>
