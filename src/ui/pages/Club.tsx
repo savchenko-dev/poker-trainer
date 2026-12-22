@@ -25,6 +25,8 @@ type Message = Game['messages'][number];
 const response = z.union([table, z.object({ error: str })]);
 const faces = ['🦊', '🐼', '🐸', '🐯', '🐙', '🐨'];
 const reactions = ['😂', '😎', '🤔', '🤯', '🔥', '😭', '❤️'];
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+const seatKey = (room: string, name: string) => 'seat:' + room + ':' + name.trim().toLowerCase();
 
 function Cards({ cards, shown = 0, rabbit = [] }: { cards: string[]; shown?: number; rabbit?: string[] }) {
   return <div className="cards">{[...cards, ...rabbit].map((code, i) => {
@@ -132,9 +134,10 @@ export default function Club() {
   const [panel, setPanel] = useState<'guide' | 'settings' | 'results' | 'chat' | null>(null);
   const navigate = useNavigate();
   const [game, setGame] = useState<Game>();
-  const [name, setName] = useState(() => localStorage.getItem('clubName') ?? '');
-  const [token] = useState(() => (room && sessionStorage.getItem('seat:' + room)) ||
-    Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join(''));
+  const [initialName] = useState(() => localStorage.getItem('clubName') ?? '');
+  const [name, setName] = useState(initialName);
+  const [token, setToken] = useState(newToken);
+  const pendingSeat = useRef<{ key: string; token: string } | undefined>(undefined);
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false), [copied, setCopied] = useState(false);
   const [draft, setDraft] = useState('');
@@ -176,8 +179,17 @@ export default function Club() {
     try {
       const release = room ? /^([a-f0-9]{12})-/.exec(room)?.[1] : import.meta.env.VITE_TABLE_VERSION;
       const code = release ? room?.slice(13) : room;
+      const key = room && seatKey(room, name);
+      const legacyToken = room && name.trim().toLowerCase() === initialName.trim().toLowerCase()
+        ? sessionStorage.getItem('seat:' + room) : null;
+      if (action === 'join' && key && pendingSeat.current?.key !== key) {
+        pendingSeat.current = { key, token: newToken() };
+      }
+      const seatToken = action === 'join' && key
+        ? sessionStorage.getItem(key) || localStorage.getItem(key) || legacyToken || pendingSeat.current?.token || token
+        : token;
       const res = await fetch(release ? '/api/poker/' + release : '/api/poker', { method: 'POST', signal: AbortSignal.timeout(6000),
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, room: code, token, version, ...extra }) });
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, room: code, token: seatToken, version, ...extra }) });
       const data = response.parse(await res.json());
       if (id !== request.current) return;
       setOffline(false);
@@ -194,8 +206,15 @@ export default function Club() {
       }
       if (action === 'create' || action === 'join') {
         const link = release ? release + '-' + data.room : data.room;
-        sessionStorage.setItem('seat:' + link, token);
-        localStorage.setItem('clubName', name.trim());
+        const player = data.players.find(p => p.id === data.me);
+        if (player) {
+          const key = seatKey(link, player.name);
+          sessionStorage.setItem(key, seatToken);
+          localStorage.setItem(key, seatToken);
+          if (sessionStorage.getItem('seat:' + link) === seatToken) sessionStorage.removeItem('seat:' + link);
+        }
+        setToken(seatToken);
+        localStorage.setItem('clubName', player?.name ?? name.trim());
         navigate('/play/' + link, { replace: true });
       }
       for (const msg of data.messages.slice(-6)) if (last.current !== undefined && msg.id > last.current) animate(msg, motion, lang);
@@ -212,7 +231,7 @@ export default function Club() {
       if (poll) polling.current = false;
       else busy.current = false;
     }
-  }, [room, token, version, navigate, name, motion, myTurn, lastAction, lang, setPanel, setRaise]);
+  }, [room, token, version, navigate, name, initialName, motion, myTurn, lastAction, lang, setPanel, setRaise]);
 
   useEffect(() => {
     if (version === undefined) return;
