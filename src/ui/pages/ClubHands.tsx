@@ -2,16 +2,16 @@ import { formatCard, parseCard } from '../../engine/cards';
 import { evaluate, HandCategory } from '../../engine/handEval';
 
 const hands = [
-  ['Старшая карта', 'As Jd 8h 5c 2d'],
-  ['Пара', 'Ks Kd 9c 6s 3h'],
-  ['Две пары', 'Ah Ac 8s 8h 4c'],
-  ['Тройка', 'Qs Qd Qc 9s 4h'],
-  ['Стрит', '9c 8d 7s 6h 5d'],
-  ['Флеш', 'Ad Jd 8d 6d 2d'],
-  ['Фулл-хаус', 'Jh Js Jd 5c 5s'],
-  ['Каре', '7s 7d 7c 7h Kd'],
-  ['Стрит-флеш', '9h 8h 7h 6h 5h'],
-  ['Роял-флеш', 'As Ks Qs Js Ts'],
+  ['Старшая карта', 'As Jd Tc 6h 3d', 1],
+  ['Одна пара', 'Ah Ac 2d 6s 8s', 2],
+  ['Две пары', '6s 6c Tc Td Kd', 4],
+  ['Тройка', 'Jd Jc Jh 5c 8d', 3],
+  ['Стрит', '2d 3c 4s 5d 6c', 5],
+  ['Флеш', 'Qs 8s 6s 4s 3s', 5],
+  ['Фулл-хаус', 'Kc Kh Ks Tc Td', 5],
+  ['Каре', 'Ad Ac Ah As 8c', 4],
+  ['Стрит-флеш', '5c 6c 7c 8c 9c', 5],
+  ['Флеш-рояль', 'Ts Js Qs Ks As', 5],
 ] as const;
 const hints = [
   'Нет пары. Сравниваем карты от старшей к младшей.',
@@ -34,7 +34,7 @@ export function cardLabel(code: string) {
 }
 
 export function currentHand(hole: string[], board: string[]) {
-  if (!hole.length) return { index: -1, title: '', best: [] };
+  if (!hole.length) return { index: -1, name: '', title: '', best: [] };
   let cards = [...board, ...hole].map(parseCard).filter(card => card !== null);
   const score = evaluate(cards);
   const [high, low] = score.tiebreak;
@@ -50,7 +50,13 @@ export function currentHand(hole: string[], board: string[]) {
     const value = evaluate(rest);
     if (value.category === score.category && value.tiebreak.join() === score.tiebreak.join()) cards = rest;
   }
-  return { index, title: detail ? name + ' · ' + detail : name, best: cards.length === 5 ? cards.map(formatCard) : [] };
+  if (score.category === HandCategory.Straight || score.category === HandCategory.StraightFlush) {
+    const order = (rank: number) => high === 5 && rank === 14 ? 1 : rank;
+    cards.sort((a, b) => order(a.rank) - order(b.rank));
+  } else {
+    cards.sort((a, b) => score.tiebreak.indexOf(a.rank) - score.tiebreak.indexOf(b.rank));
+  }
+  return { index, name, title: detail ? name + ' · ' + detail : name, best: cards.length === 5 ? cards.map(formatCard) : [] };
 }
 
 function chance(n?: number) {
@@ -64,23 +70,27 @@ export function HandGuide({ combo, hole, odds }: { combo: ReturnType<typeof curr
   const count = combo.best.filter(card => hole.includes(card)).length;
   return <div className="guide">
     <strong>Комбинации</strong>
-    <p>От сильной к слабой ↓</p>
     {combo.title && <div className="yourFive">
-      <b>{combo.best.length ? 'Твоя пятёрка' : 'На руках'} · {combo.title}</b>
+      <b>У тебя · {combo.title}</b>
       <div>{(combo.best.length ? combo.best : hole).map(cardLabel).join(' ')}</div>
-      {combo.best.length ? ['Играет стол', 'Одна твоя карта', 'Обе твои карты'][count] : 'После флопа выберем лучшие пять'}
+      <span>{combo.best.length ? ['Играет стол', 'Одна твоя карта', 'Обе твои карты'][count] : 'После флопа выберем лучшие пять'}</span>
     </div>}
-    {hole.length > 0 && <p>Шанс собрать каждую руку к риверу. Считаем только лучшую пятёрку, без оценки победы.</p>}
-    <ol>{hands.map(([name, example], i) => <li key={name} aria-current={combo.index === i}>
+    <div className="rankKey"><span>↑ Сильнее</span>{hole.length > 0 && <span>Шанс к риверу</span>}</div>
+    <ol>{hands.map(([name, example, primary], i) => <li key={name} aria-current={combo.index === i}>
       <details>
         <summary>
-          {hole.length > 0 && <b className="chance">{chance(odds[i])}</b>}
-          {hands.length - i}. {name}
-          <div>{example.split(' ').map(code => <span key={code} data-red={/[hd]$/.test(code)}>{cardLabel(code)}</span>)}</div>
+          <span className="rankNumber">{hands.length - i}</span>
+          <span className="sample">{example.split(' ').map((code, n) =>
+            <span className="mini" key={code} data-red={/[hd]$/.test(code)} data-muted={n >= primary}>
+              <b>{code[0] === 'T' ? '10' : code[0]}</b><i>{glyphs[code.slice(1)]}︎</i>
+            </span>)}</span>
+          <span className="rankName">{name}
+            {hole.length > 0 && <span className="chance">{chance(odds[i])}</span>}
+          </span>
         </summary>
-        <p>{hints[i]}</p>
+        <p>{hints[i]} {primary < 5 && 'При равенстве сравнивают оставшиеся карты.'}</p>
       </details>
     </li>).reverse()}</ol>
-    <p>Нажми на пример, чтобы увидеть правило. Играют лучшие пять из семи. Если они равны, банк делится. Масти равны.</p>
+    <div className="rankKey"><span>↓ Слабее</span><span>Нажми на ряд для подсказки</span></div>
   </div>;
 }

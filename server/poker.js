@@ -135,8 +135,10 @@ function advance(r, from) {
     r.deadline = null;
     return;
   }
-  if (r.mode === 'tournament' && live.some(p => !p.stack) && (able.length <= 1 || r.board.length === 5)) {
+  if (live.some(p => !p.stack) && (able.length <= 1 || r.board.length === 5)) {
     live.forEach(p => { p.shown = 3; });
+    while (r.board.length < 5) r.board.push(...dealStreet(r.deck, r.board.length));
+    return finish(r);
   }
   r.turn = -2;
   r.deadline = null;
@@ -342,7 +344,7 @@ export function poker(body) {
       }
       const { turn, deadline } = r;
       const street = r.board.length;
-      if (turn >= 0 || r.players.filter(other => !other.folded).length === 1) advance(r, turn - 1);
+      if (turn >= 0 || r.players.filter(ready).length <= 1) advance(r, turn - 1);
       if (r.turn === turn && street === r.board.length) r.deadline = deadline;
     }
     if (p.forfeited) p.stack = 0;

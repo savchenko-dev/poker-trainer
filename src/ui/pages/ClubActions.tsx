@@ -9,7 +9,7 @@ export const actionSchema = z.object({
   amount: z.number(), total: z.number(),
 });
 type Action = z.infer<typeof actionSchema>;
-const labels = {
+export const actionLabels = {
   sb: 'SB', bb: 'BB', check: 'Чек', call: 'Колл', bet: 'Ставка', raise: 'Рейз',
   fold: 'Пас', allin: 'Олл-ин', credit: 'Пополнение', win: 'Выигрыш',
 };
@@ -19,7 +19,7 @@ export function describe(event: Action) {
   if (kind === 'win') return '♛ +' + amount;
   if (kind === 'raise') return 'Рейз до ' + total;
   if (kind === 'allin') return 'Олл-ин ' + total;
-  return labels[kind] + (amount ? ' ' + amount : '');
+  return actionLabels[kind] + (amount ? ' ' + amount : '');
 }
 
 export function Chips({ stack }: { stack: number }) {
@@ -55,8 +55,9 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
     const table = felt.getBoundingClientRect();
     const cx = felt.clientWidth / 2, cy = felt.clientHeight / 2;
     events.filter(e => e.id > previous).slice(-8).forEach((event, index) => {
-      const seat = document.getElementById('seat' + event.from)?.getBoundingClientRect();
-      if (!seat) return;
+      const source = document.getElementById('seat' + event.from);
+      if (!source) return;
+      const seat = source.getBoundingClientRect();
       const x = seat.x + seat.width/2 - table.x - felt.clientLeft;
       const y = seat.y + seat.height/2 - table.y - felt.clientTop;
       const delay = index * 240;
@@ -73,11 +74,14 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
         { transform: at(tx,ty-15,.9), opacity: 0 },
       ], { duration: 1550, delay }).onfinish = () => badge.remove();
       if (!event.amount || event.kind === 'credit') return;
+      const pile = source.querySelector('.wager')?.getBoundingClientRect();
+      const landingX = pile ? pile.x + pile.width / 2 - table.x - felt.clientLeft : cx;
+      const landingY = pile ? pile.y + pile.height / 2 - table.y - felt.clientTop : cy - 36;
       for (let i = 0; i < 3; i++) {
         const chip = document.createElement('i');
         chip.className = 'flyingChip';
         felt.append(chip);
-        const path = [at(x,y,1), at(cx+(i-1)*13,cy-36,.82)];
+        const path = [at(x,y,1), at(landingX+(i-1)*7,landingY,.82)];
         chip.animate({ transform: event.kind === 'win' ? path.reverse() : path, opacity: [1,1,1,0] },
           { duration: 670, easing: 'ease-out', delay: delay+i*90 }).onfinish = () => chip.remove();
       }
