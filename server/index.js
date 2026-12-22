@@ -1,8 +1,12 @@
 import http from 'node:http';
 import { db, sync, backup } from './db.js';
-import { poker } from './poker.js';
+import { poker, hasTables } from './poker.js';
 
 const port = Number(process.env.PORT ?? 8787);
+const version = process.env.TABLE_VERSION;
+const pokerPath = version ? '/api/poker/' + version : '/api/poker';
+let draining = false;
+if (version) process.on('SIGUSR2', () => { draining = true; });
 const maxBody = 1024 * 1024;
 const maxChanges = 500;
 const rateLimit = 60;
@@ -81,7 +85,8 @@ function parseSync(raw) {
 async function handle(req, res) {
   const { pathname } = new URL(req.url, 'http://localhost');
   if (req.method === 'GET' && pathname === '/api/health') return send(res, 200, { ok: true });
-  if (req.method === 'POST' && pathname === '/api/poker') {
+  if (req.method === 'GET' && pathname === pokerPath) return send(res, 200, { ok: true, version, draining, busy: hasTables() });
+  if (req.method === 'POST' && pathname === pokerPath) {
     const raw = await readBody(req);
     let body;
     try {
@@ -90,6 +95,7 @@ async function handle(req, res) {
       throw new HttpError(400, 'invalid json');
     }
     res.setHeader('cache-control', 'no-store');
+    if (draining && body?.action === 'create') return send(res, 200, { error: 'Обнови страницу для создания нового стола' });
     return send(res, 200, poker(body));
   }
   if (req.method !== 'POST' || pathname !== '/api/sync') return send(res, 404, { error: 'not found' });

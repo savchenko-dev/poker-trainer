@@ -11,9 +11,10 @@ const num = z.number(), str = z.string();
 const table = z.object({
   room: str, me: num, version: num, hand: num, dealer: num, turn: num, seconds: num,
   winners: z.object({ id: num, name: str, amount: num, cards: str.array() }).array(),
+  mode: z.enum(['cash', 'tournament']).optional(), champion: str.nullish(), bigBlind: num.default(10),
   host: num, sb: num, bb: num, events: actionSchema.array(),
-  pot: num, board: str.array(), call: num, min: num, max: num, result: str,
-  players: z.object({ id: num, name: str, stack: num, bet: num, shown: num, folded: z.boolean(), cards: str.array() }).array(),
+  pot: num, pots: num.array().default([]), refund: num.default(0), board: str.array(), call: num, min: num, max: num, result: str,
+  players: z.object({ id: num, name: str, stack: num, bet: num, sittingOut: z.boolean().default(false), shown: num, folded: z.boolean(), cards: str.array() }).array(),
   messages: z.object({ id: num, from: num, name: str, text: str, target: num.optional() }).array(),
 });
 type Game = z.infer<typeof table>;
@@ -22,10 +23,10 @@ const response = z.union([table, z.object({ error: str })]);
 const faces = ['🦊', '🐼', '🐸', '🐯', '🐙', '🐨'];
 const reactions = ['😂', '😎', '🤯', '🔥', '😭', '❤️'];
 
-function Cards({ cards, best = [], shown = 0 }: { cards: string[]; best?: string[]; shown?: number }) {
+function Cards({ cards, shown = 0 }: { cards: string[]; shown?: number }) {
   return <div className="cards">{cards.map((code, i) => {
     const card = parseCard(code);
-    return <span key={i + code} className="piece" data-best={best.includes(code)} data-shown={Boolean(shown & (1 << i))}>
+    return <span key={i + code} className="piece" data-shown={Boolean(shown & (1 << i))}>
       {card ? <PlayingCard card={card} size="sm" /> : <i />}
     </span>;
   })}</div>;
@@ -97,6 +98,8 @@ function animate({ from, target, text }: Message, motionEnabled: boolean) {
 
 export default function Club() {
   const { room } = useParams();
+  const [mode, setMode] = useState('cash');
+  const guide = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
   const [game, setGame] = useState<Game>();
   const [name, setName] = useState(() => localStorage.getItem('clubName') ?? '');
@@ -114,7 +117,23 @@ export default function Club() {
   const request = useRef(0), followChat = useRef(true);
   const chat = useRef<HTMLDivElement>(null);
   const last = useRef<number | undefined>(undefined);
+  const hole = game?.players.find(p => p.id === game.me)?.cards ?? [];
+  const exposed = game?.players.flatMap(p => p.id === game.me ? [] : p.cards.filter(c => c !== '??')) ?? [];
+  const oddsKey = hole.length === 2 ? hole.join('') + game?.board.join('') + '/' + exposed.join('') : '';
+  const [odds, setOdds] = useState<{ key: string; values: number[] }>();
+  useEffect(() => {
+    if (!oddsKey) return;
+    const worker = new Worker(new URL('../../engine/riverOdds.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }: MessageEvent<number[]>) => {
+      setOdds({ key: oddsKey, values: data });
+      worker.terminate();
+    };
+    worker.postMessage(oddsKey);
+    return () => worker.terminate();
+  }, [oddsKey]);
   const version = game?.version;
+  const myTurn = game && game.turn === game.me;
+  const lastAction = game?.events.at(-1)?.id;
   const send = useCallback(async (action: string, extra = {}) => {
     if (busy.current) return;
     const poll = action === 'poll';
@@ -123,8 +142,10 @@ export default function Club() {
     else busy.current = true;
     const id = ++request.current;
     try {
-      const res = await fetch('/api/poker', { method: 'POST', signal: AbortSignal.timeout(6000),
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, room, token, version, ...extra }) });
+      const release = room ? /^([a-f0-9]{12})-/.exec(room)?.[1] : import.meta.env.VITE_TABLE_VERSION;
+      const code = release ? room?.slice(13) : room;
+      const res = await fetch(release ? '/api/poker/' + release : '/api/poker', { method: 'POST', signal: AbortSignal.timeout(6000),
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, room: code, token, version, ...extra }) });
       const data = response.parse(await res.json());
       if (id !== request.current) return;
       setOffline(false);
@@ -139,14 +160,17 @@ export default function Club() {
         return;
       }
       if (action === 'create' || action === 'join') {
-        sessionStorage.setItem('seat:' + data.room, token);
+        const link = release ? release + '-' + data.room : data.room;
+        sessionStorage.setItem('seat:' + link, token);
         localStorage.setItem('clubName', name.trim());
-        navigate('/play/' + data.room, { replace: true });
+        navigate('/play/' + link, { replace: true });
       }
       for (const msg of data.messages.slice(-6)) if (last.current !== undefined && msg.id > last.current) animate(msg, motion);
       last.current = data.messages.at(-1)?.id ?? 0;
       if (action === 'say' && 'text' in extra && !reactions.includes(String(extra.text))) setDraft(old => old === extra.text ? '' : old);
-      if (data.version !== version) setRaise(data.min);
+      if (data.version !== version && (!myTurn || data.turn !== data.me || data.events.at(-1)?.id !== lastAction)) {
+        setRaise(data.min);
+      }
       setGame(data);
     } catch {
       if (id === request.current) setOffline(true);
@@ -154,7 +178,7 @@ export default function Club() {
       if (poll) polling.current = false;
       else busy.current = false;
     }
-  }, [room, token, version, navigate, name, motion]);
+  }, [room, token, version, navigate, name, motion, myTurn, lastAction]);
 
   useEffect(() => {
     if (version === undefined) return;
@@ -173,10 +197,16 @@ export default function Club() {
     <header>{brand}<Link to="/">Тренажёр ↗</Link></header>
     <section className="lobby">
       <img src="/tomato.svg" alt="" />
-      <form onSubmit={e => { e.preventDefault(); send(room ? 'join' : 'create', { name }); }}>
+      <form onSubmit={e => { e.preventDefault(); send(room ? 'join' : 'create', { name, mode }); }}>
         <small>Техасский холдем · 2–6 игроков</small>
         <h1>Покер<br/><em>с друзьями</em></h1>
         <p>{room ? 'Тебя зовут за стол! Выбери имя для игры.' : 'Создай стол и отправь друзьям ссылку. На кону только фишки и репутация.'}</p>
+        {!room && <div className="formats">
+          <div><button type="button" aria-pressed={mode === 'cash'} onClick={() => setMode('cash')}>Домашняя</button>
+            <button type="button" aria-pressed={mode === 'tournament'} onClick={() => setMode('tournament')}>Турнир</button></div>
+          <p>{mode === 'cash' ? 'Ведущий выбирает блайнды и пополняет пустые стеки. Можно взять паузу.' :
+            'До последнего игрока. Блайнды растут каждые 5 раздач. Без докупок и позднего входа. При олл-ине после торгов карты открываются.'}</p>
+        </div>}
         <label>Твоё имя<input required maxLength={24} placeholder="Например, Дон Помидор" value={name} onChange={e => setName(e.target.value)} /></label>
         <button className="gold" disabled={!name.trim()}>{room ? 'Сесть за стол' : 'Создать стол'} →</button>
         {notice}
@@ -190,39 +220,53 @@ export default function Club() {
   const player = (id: number) => players.find(p => p.id === id);
   const mine = players.findIndex(p => p.id === me);
   const hero = players[mine];
-  const combo = currentHand(hero?.cards ?? [], board);
+  const combo = currentHand(hole, board);
   const host = game.host === me;
   const idle = turn === -1;
   const busted = players.filter(p => p.stack === 0);
-  const canDeal = players.length - busted.length >= 2;
+  const tournament = game.mode === 'tournament';
+  const canDeal = players.filter(p => p.stack && !p.sittingOut).length >= 2;
+  const guideContent = <HandGuide combo={combo} hole={hole} odds={odds?.key === oddsKey ? odds.values : []} />;
+  const wager = (hero?.bet ?? 0) + game.call;
+  const valid = Number.isSafeInteger(raise) && raise >= min && raise <= max;
   const next = ['Открыть флоп', '', '', 'Открыть тёрн', 'Открыть ривер', 'Вскрытие'][board.length];
   const positions = [[0], [0,3], [0,2,4], [0,1,3,5], [0,1,2,4,5], [0,1,2,3,4,5]];
   const share = <button className="gold" onClick={async () => {
     try { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2500); }
     catch { prompt('Ссылка на стол', location.href); }
   }}>{copied ? 'Скопировано ✓' : 'Пригласить +'}</button>;
-  return <main className="club" id="main">
-    <header>{brand}{share}<button onClick={() => confirm('Покинуть стол?') && send('leave')}>Выйти</button></header>
+  return <main className="club playing" id="main" data-motion={motion}>
+    <div className="tableScroll" onPointerDown={() => guide.current?.close()}>
+    <header>{brand}{!(tournament && hand) && share}<button onClick={() => confirm(tournament && hand && !game.champion ? 'Выйти из турнира и потерять стек?' : 'Покинуть стол?') && send('leave')}>Выйти</button></header>
     <div className="room" data-motion={motion}>
-      <HandGuide index={combo.index} />
+      {guideContent}
       <section>
-        <div className="stakes">Холдем · 5 / 10 <span>{hand ? 'Раздача №' + hand : 'За столом ' + players.length + ' из 6'}</span></div>
+        <div className="stakes">{tournament ? 'Турнир' : 'Холдем'} · {game.bigBlind / 2} / {game.bigBlind} <span>{hand ? 'Раздача №' + hand : 'За столом ' + players.length + ' из 6'}</span></div>
         <div className="host">Ведущий · {host ? 'Вы' : player(game.host)?.name}</div>
+        {tournament && <div className="host">Уровень {Math.min(11, Math.floor(Math.max(0, hand - 1) / 5) + 1)} · {players.filter(p => p.stack || (!idle && !p.folded)).length} в игре · Без докупок</div>}
+        {game.mode === 'cash' && <div className="options">
+          {idle && host && <select aria-label="Блайнды" value={game.bigBlind} onChange={e => send('stakes', { amount: Number(e.target.value) })}>
+            {[2,10,20,50,100].map(bb => <option key={bb} value={bb}>Блайнды {bb/2} / {bb}</option>)}
+          </select>}
+          {hero && hero.stack > 0 && <button aria-pressed={hero.sittingOut} onClick={() => send('sitout', { sittingOut: !hero.sittingOut })}>
+            {hero.sittingOut ? 'Вернуться в игру' : idle ? 'Взять паузу' : 'Пауза со следующей'}
+          </button>}
+        </div>}
         <div className="felt">
           {aim && <button className="cancel" onClick={() => setAim('')}>{aim} Выбери цель · ×</button>}
           {hand ? <><b key={'pot'+pot} className="pot">{idle ? '♛ ' + game.winners.map(w => w.name).join(' · ') : 'Банк · ' + pot}</b>
-            <Cards key={hand} cards={board} best={combo.best} /></> :
+            <Cards key={hand} cards={board} /></> :
             <><img src="/tomato.svg" alt="" /><b>{players.length < 2 ? 'Ждём друзей' : 'Все в сборе?'}</b></>}
           {players.map((p, i) => {
             const lastMove = game.events.findLast(e => e.hand === hand && e.from === p.id && !['credit', 'win'].includes(e.kind));
             const spectator = !p.stack && (idle || !p.cards.length);
-            const badge = spectator ? 'Зритель' : !p.cards.length ? '' : p.folded ? 'Пас' :
+            const badge = p.sittingOut && (idle || !p.cards.length) ? 'На паузе' : spectator ? 'Зритель' : !p.cards.length ? '' : p.folded ? 'Пас' :
               lastMove && (lastMove.street === board.length || lastMove.kind === 'allin') ? describe(lastMove) : '';
             return <button key={p.id} id={'seat' + p.id} className="seat"
             data-pos={positions[players.length - 1]?.[(i - mine + players.length) % players.length]}
             data-won={game.winners.some(w => w.id === p.id)} data-active={turn === p.id} disabled={!aim || p.id === me}
             onClick={() => toss(p.id)}>
-            <Cards key={hand} cards={p.cards} best={p.id === me ? combo.best : []} shown={p.shown} />
+            <Cards key={hand} cards={p.cards} shown={p.shown} />
             <strong><b>{faces[p.id % 6]}</b> {p.name}</strong>
             <span>{p.stack} ♦ {p.id === me && 'Вы'}</span>
             <Chips stack={p.stack} />
@@ -235,13 +279,11 @@ export default function Club() {
           </button>;
           })}
         </div>
-        <div className="myHand" aria-live="polite">
-          {idle && hero?.stack === 0 ? (host ? 'Ты зритель · Можно пополнить стек' : 'Ты зритель · Жди пополнения от ведущего') : combo.title || (hand ? 'Ты зритель' : 'Стек 1 000 · SB 5 · BB 10')}
-        </div>
+        {(game.pots.length > 1 || game.refund > 0) && <div className="split">
+          {game.pots.map((value, i) => <span key={i}>{i ? 'Побочный ' + i : 'Основной'} · {value}</span>)}
+          {game.refund > 0 && <span>Возврат · {game.refund}</span>}
+        </div>}
         <div className="reactions">{reactions.map(text => <button key={text} onClick={() => send('say', { text })}>{text}</button>)}</div>
-        <div className="controls">
-          {notice}
-          {turn < 0 ? <>
             {game.winners.length > 0 && <div className="payouts" role="status">{game.winners.map(w => {
               const winning = currentHand(w.cards, board);
               return <div key={w.id} className="winner">
@@ -250,39 +292,6 @@ export default function Club() {
                 {winning.best.length > 0 && <Cards cards={winning.best} />}
               </div>;
             })}</div>}
-            {idle && players.length === 1 ? <span>Пригласи друзей по ссылке ↑</span> :
-              idle && !canDeal ? <span>Нужны два игрока с фишками</span> :
-              host ? <button className="gold" onClick={() => send(idle ? 'start' : 'next')}>
-                {idle ? (hand ? 'Следующая раздача' : 'Раздать карты') : next}
-              </button> : <span>Ждём ведущего · {idle ? 'Раздача' : next}</span>}
-            {idle && hero?.cards.length === 2 && hero.shown !== 3 && <div className="reveal">
-              Показать всем
-              {hero.cards.map((code, i) => <button key={code} disabled={Boolean(hero.shown & (1 << i))}
-                onClick={() => send('reveal', { mask: 1 << i })}>{cardLabel(code)}</button>)}
-              {!hero.shown && <button onClick={() => send('reveal', { mask: 3 })}>Обе</button>}
-            </div>}
-            {idle && host && busted.length > 0 && <form className="credit" onSubmit={e => {
-              e.preventDefault();
-              const data = new FormData(e.currentTarget);
-              send('credit', { target: Number(data.get('target')), amount: Number(data.get('amount')) });
-            }}>
-              <select name="target" aria-label="Кому начислить">{busted.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-              <input name="amount" aria-label="Фишки" type="number" defaultValue="1000" min="1" max="1000000" required />
-              <button>Начислить</button>
-            </form>}
-          </> :
-            <><div className="turn">
-              <b>{turn === me ? 'Твой ход' : 'Ходит ' + player(turn)?.name}</b>
-              {game.seconds > 0 ? <span>Осталось {game.seconds} с</span> :
-                <button onClick={() => send('clock')}>Дать 30 с</button>}
-            </div>
-              {turn === me && <div className="moves">
-                <button onClick={() => send('fold')}>Пас</button>
-                <button className="gold" onClick={() => send('call')}>{game.call ? (hero?.stack === game.call ? 'Олл-ин ' : 'Колл ') + game.call : 'Чек'}</button>
-                {max > 0 && <><button onClick={() => send('raise', { amount: raise })}>{raise === max ? 'Олл-ин' : 'До'} {raise}</button>
-                  <input aria-label="Ставка до" type="range" min={min} max={max} value={raise} onChange={e => setRaise(e.target.valueAsNumber)} /></>}
-              </div>}</>}
-        </div>
       </section>
       <aside>
         <h2><button aria-pressed={!history} onClick={() => { followChat.current = true; setHistory(false); }}>Чат</button>
@@ -305,5 +314,62 @@ export default function Club() {
         </form>
       </aside>
     </div>
+    </div>
+    <dialog ref={guide} aria-label="Комбинации" onKeyDown={e => { if (e.key === 'Escape') guide.current?.close(); }}>
+      <button className="closeGuide" onClick={() => guide.current?.close()} aria-label="Закрыть">×</button>
+      {guideContent}
+    </dialog>
+    <div className="controls" aria-label="Управление игрой">
+      {notice}
+      <div className="dockHead">
+        <button className="myHand" onClick={() => guide.current?.open ? guide.current.close() : guide.current?.show()}>
+          {hero?.cards.length === 2 && <strong>{hero.cards.map(cardLabel).join(' ')} </strong>}
+          {combo.title || 'Комбинации'} ⓘ
+        </button>
+        {turn === -2 && <b>Банк · {pot}</b>}
+        {turn < 0 && game.winners.length > 0 && <b className="won">{game.winners.map(w => w.name + ' +' + w.amount).join(' · ')}</b>}
+        {turn >= 0 && <div className="turn">
+          <b>{turn === me ? 'Твой ход' : 'Ходит ' + player(turn)?.name}</b>
+          {game.seconds > 0 ? <span>{game.seconds} с</span> : <button onClick={() => send('clock')}>Дать 30 с</button>}
+        </div>}
+      </div>
+      {turn < 0 ? <>
+            {game.champion ? <strong>🏆 Победа в турнире · {game.champion}</strong> :
+              idle && players.length === 1 ? share :
+              idle && !canDeal ? <span>Нужны два игрока с фишками без паузы</span> :
+              host ? <button className="gold" onClick={() => send(idle ? 'start' : 'next')}>
+                {idle ? (hand ? 'Следующая раздача' : 'Раздать карты') : next}
+              </button> : <span>Ждём ведущего · {idle ? 'Раздача' : next}</span>}
+            {idle && hero?.cards.length === 2 && hero.shown !== 3 && <div className="reveal">
+              Показать всем
+              {hero.cards.map((code, i) => <button key={code} disabled={Boolean(hero.shown & (1 << i))}
+                onClick={() => send('reveal', { mask: 1 << i })}>{cardLabel(code)}</button>)}
+              {!hero.shown && <button onClick={() => send('reveal', { mask: 3 })}>Обе</button>}
+            </div>}
+            {idle && host && !tournament && busted.length > 0 && <form className="credit" onSubmit={e => {
+              e.preventDefault();
+              const data = new FormData(e.currentTarget);
+              send('credit', { target: Number(data.get('target')), amount: Number(data.get('amount')) });
+            }}>
+              <select name="target" aria-label="Кому начислить">{busted.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="amount" aria-label="Фишки" type="number" defaultValue="1000" min="1" max="1000000" required />
+              <button>Начислить</button>
+            </form>}
+          </> :
+            turn === me && <div className="moves">
+                <button onClick={() => send('fold')}>Пас</button>
+                <button className="gold" onClick={() => send('call')}>{game.call ? (hero?.stack === game.call ? 'Олл-ин ' : 'Колл ') + game.call : 'Чек'}</button>
+                {max > 0 && <><button disabled={!valid} onClick={() => send('raise', { amount: raise })}>
+                  {valid ? (raise === max ? 'Олл-ин ' : wager ? 'До ' : 'Ставка ') + raise : 'До ' + min + '–' + max}
+                </button>
+                {max > min && <div className="sizing">
+                  <input aria-label="Ставка до" type="number" inputMode="numeric" min={min} max={max} value={raise || ''} onChange={e => setRaise(Number(e.target.value))} />
+                  <input aria-label="Размер ставки" type="range" min={min} max={max} value={raise} onChange={e => setRaise(e.target.valueAsNumber)} />
+                  {[.5, 2/3, 1].map((fraction, i) => <button key={fraction} onClick={() => setRaise(Math.max(min, Math.min(max, wager + Math.round((pot + game.call) * fraction))))}>
+                    {['½', '⅔', 'Банк'][i]}</button>)}
+                  <button onClick={() => setRaise(max)}>Олл-ин</button>
+                </div>}</>}
+              </div>}
+        </div>
   </main>;
 }

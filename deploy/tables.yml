@@ -1,0 +1,20 @@
+services:
+  tables:
+    build: ./server
+    restart: unless-stopped
+    environment:
+      TABLE_VERSION: ${TABLE_VERSION:?}
+    networks:
+      - coolify
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.routers.tables-${TABLE_VERSION}.rule=Host(`poker.cloud.savchenko.dev`) && Path(`/api/poker/${TABLE_VERSION}`)
+      - traefik.http.routers.tables-${TABLE_VERSION}.priority=200
+      - traefik.http.routers.tables-${TABLE_VERSION}.entrypoints=https
+      - traefik.http.routers.tables-${TABLE_VERSION}.tls=true
+      - traefik.http.routers.tables-${TABLE_VERSION}.tls.certresolver=letsencrypt
+      - traefik.http.services.tables-${TABLE_VERSION}.loadbalancer.server.port=8787
+networks:
+  coolify:
+    external: true
