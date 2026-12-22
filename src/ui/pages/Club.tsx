@@ -209,7 +209,11 @@ export default function Club() {
           {turn < 0 ? <>{game.result && <b>{game.result}</b>}
             {players.length > 1 ? <button className="gold" onClick={() => send('start')}>{hand ? 'Следующая раздача' : 'Раздать карты'}</button> :
               <span>Пригласи друзей по ссылке ↑</span>}</> :
-            <><b>{turn === me ? 'Твой ход' : 'Ходит ' + player(turn)?.name} · {game.seconds} с</b>
+            <><div className="turn">
+              <b>{turn === me ? 'Твой ход' : 'Ходит ' + player(turn)?.name}</b>
+              {game.seconds > 0 ? <span>Осталось {game.seconds} с</span> :
+                <button onClick={() => send('clock')}>Дать 30 с</button>}
+            </div>
               {turn === me && <div className="moves">
                 <button onClick={() => send('fold')}>Пас</button>
                 <button className="gold" onClick={() => send('call')}>{game.call ? 'Колл ' + game.call : 'Чек'}</button>

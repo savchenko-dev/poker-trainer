@@ -93,7 +93,7 @@ function advance(r, from) {
   const upcoming = next(r, from, p => ready(p) && (p.bet < r.wager || (able.length > 1 && p.acted === null)));
   if (upcoming) {
     r.turn = upcoming.id;
-    r.deadline = Date.now() + turnMs;
+    r.deadline = null;
     return;
   }
   if (r.board.length === 5) return finish(r);
@@ -152,7 +152,7 @@ function move(r, p, action, amount) {
 
 function tick(r) {
   const p = r.players.find(p => p.id === r.turn);
-  if (p && (p.left || Date.now() >= r.deadline)) move(r, p, p.bet === r.wager ? 'call' : 'fold');
+  if (p && r.deadline != null && Date.now() >= r.deadline) move(r, p, p.bet === r.wager ? 'call' : 'fold');
 }
 
 function view(r, me) {
@@ -162,7 +162,7 @@ function view(r, me) {
   }));
   return {
     room: r.room, me: me.id, version: r.version, hand: r.hand, players, dealer: r.dealer, turn: r.turn,
-    seconds: r.turn === -1 ? 0 : Math.max(0, Math.ceil((r.deadline - Date.now()) / 1000)),
+    seconds: r.turn === -1 || r.deadline == null ? 0 : Math.max(0, Math.ceil((r.deadline - Date.now()) / 1000)),
     board: r.board, pot: r.players.reduce((sum, p) => sum + p.paid, 0),
     ...(r.turn === me.id ? limits(r, me) : { call: 0, min: 0, max: 0 }),
     result: r.result, messages: r.messages,
@@ -244,7 +244,10 @@ export function poker(body) {
     if (r.players.every(other => other.left)) rooms.delete(r.room);
   } else {
     if (version !== r.version) return fail('Состояние стола изменилось');
-    if (action === 'start') {
+    if (action === 'clock') {
+      if (r.turn === -1 || r.deadline != null) return fail('Таймер недоступен');
+      r.deadline = Date.now() + turnMs;
+    } else if (action === 'start') {
       if (r.turn !== -1) return fail('Раздача уже идёт');
       const error = start(r);
       if (error) return error;
