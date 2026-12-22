@@ -17,7 +17,7 @@ const table = z.object({
   mode: z.enum(['cash', 'tournament']).optional(), champion: str.nullish(), bigBlind: num.default(10),
   host: num, sb: num, bb: num, events: actionSchema.array(),
   pot: num, pots: num.array().default([]), refund: num.default(0), board: str.array(), call: num, min: num, max: num, result: str,
-  players: z.object({ id: num, name: str, stack: num, bet: num, sittingOut: z.boolean().default(false), shown: num, folded: z.boolean(), cards: str.array() }).array(),
+  players: z.object({ id: num, name: str, stack: num, bet: num, sittingOut: z.boolean().default(false), spectator: z.boolean().default(false), shown: num, folded: z.boolean(), cards: str.array() }).array(),
   messages: z.object({ id: num, from: num, name: str, text: str, target: num.optional() }).array(),
 });
 type Game = z.infer<typeof table>;
@@ -260,6 +260,8 @@ export default function Club() {
           <p>{mode === 'cash' ? t('Ведущий выбирает блайнды и пополняет пустые стеки. Можно взять паузу.') :
             t('До последнего игрока. Блайнды растут каждые 5 раздач. Без докупок и позднего входа. После финального олл-ина карты откроются сами.')}</p>
         </div>}
+        {room && /^([a-f0-9]{12})-/.exec(room)?.[1] === import.meta.env.VITE_TABLE_VERSION &&
+          <p>{t('В домашней игре спустя 30 секунд без связи любой, у кого есть ссылка, может занять твоё место по имени, если у тебя нет скрытых карт в текущей раздаче.')}</p>}
         <label>{t('Твоё имя')}<input required maxLength={24} placeholder={t('Например, Дон Помидор')} value={name} onChange={e => setName(e.target.value)} /></label>
         <button className="gold" disabled={!name.trim()}>{room ? t('Сесть за стол') : t('Создать стол')} →</button>
         {notice}
@@ -268,11 +270,14 @@ export default function Club() {
     </section>
   </main>;
 
-  const { players, me, turn, messages, hand, board, pot, min, max, rabbit } = game;
+  const { me, turn, messages, hand, board, pot, min, max, rabbit } = game;
+  const players = game.players.filter(p => !p.spectator);
+  const spectators = game.players.filter(p => p.spectator);
   const toss = (target: number) => { send('throw', { text: aim, target }); setAim(''); };
-  const player = (id: number) => players.find(p => p.id === id);
+  const player = (id: number) => game.players.find(p => p.id === id);
   const mine = players.findIndex(p => p.id === me);
-  const hero = players[mine];
+  const hero = player(me);
+  const watching = Boolean(hero?.spectator);
   const combo = currentHand(hole, board, lang);
   const hypothetical = rabbit.length ? currentHand(hole, [...board, ...rabbit], lang).title : '';
   const host = game.host === me;
@@ -302,7 +307,7 @@ export default function Club() {
         <button className="guideToggle" onClick={toggleGuide} aria-expanded={!hideGuide}>
           {hideGuide ? t('Показать комбинации') : t('Скрыть комбинации')}
         </button>
-        {!(tournament && hand) && share}
+        {share}
         <button className="chatToggle" aria-expanded={panel === 'chat'} onClick={() => setPanel(panel === 'chat' ? null : 'chat')}>{t('Чат')}</button>
         <button aria-label={t('Настройки стола')} className="settingsToggle" onClick={() => setPanel(panel === 'settings' ? null : 'settings')}>
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
@@ -327,12 +332,12 @@ export default function Club() {
             <><img src="/tomato.svg" alt="" /><b>{players.length < 2 ? t('Ждём друзей') : t('Все в сборе?')}</b></>}
           {players.map((p, i) => {
             const lastMove = game.events.findLast(e => e.hand === hand && e.from === p.id && !['credit', 'win'].includes(e.kind));
-            const position = positions[players.length - 1]?.[(i - mine + players.length) % players.length];
+            const position = positions[players.length - 1]?.[(i - Math.max(0, mine) + players.length) % players.length];
             const suffix = p.name.match(/\d{1,3}$/)?.[0] ?? '';
             const longStack = p.stack >= 10000;
             const payout = game.winners.find(w => w.id === p.id);
             const spectator = !p.stack && (idle || !p.cards.length);
-            const badge = p.sittingOut && (idle || !p.cards.length) ? t('На паузе') : spectator ? t('Зритель') : idle || !p.cards.length ? '' : p.folded ? t('Пас') :
+            const badge = p.sittingOut && (idle || !p.cards.length) ? t('На паузе') : spectator ? t('Зритель') : !idle && !p.cards.length ? t('Со следующей раздачи') : idle ? '' : p.folded ? t('Пас') :
               lastMove && (lastMove.street === board.length || lastMove.kind === 'allin') ? describe(lastMove, lang) : '';
             return <button key={p.id} id={'seat' + p.id} className="seat"
             data-pos={position} data-lower={position === 0 || position === 1 || position === 5}
@@ -368,6 +373,7 @@ export default function Club() {
           {game.pots.map((value, i) => <span key={i}>{i ? t('Побочный ') + i : t('Основной')} · {value}</span>)}
           {game.refund > 0 && <span>{t('Возврат · ')}{game.refund}</span>}
         </div>}
+        {spectators.length > 0 && <p title={spectators.map(p => p.name).join(', ')}>{t('Зрители · ')}{spectators.length}</p>}
         <div className="reactions">
           {aim ? <button className="stopAim" onClick={() => setAim('')}>{aim}{t(' Выбери цель на столе · Отмена ×')}</button> :
             reactions.map(text => <button key={text} onClick={() => send('say', { text })}>{text}</button>)}
@@ -423,7 +429,7 @@ export default function Club() {
         }}>{t('Крупный текст · ')}{large ? t('вкл') : t('выкл')}</button>
         <button aria-pressed={!hideGuide} onClick={toggleGuide}>{hideGuide ? t('Показать комбинации') : t('Скрыть комбинации')}</button>
         <button aria-pressed={motion} onClick={() => setMotion(!motion)}>{t('Анимации · ')}{motion ? t('вкл') : t('выкл')}</button>
-        <button onClick={() => confirm(tournament && hand && !game.champion ? t('Выйти из турнира и потерять стек?') : t('Покинуть стол?')) && send('leave')}>{t('Выйти из игры')}</button>
+        <button onClick={() => confirm(!watching && tournament && hand && !game.champion ? t('Выйти из турнира и потерять стек?') : t('Покинуть стол?')) && send('leave')}>{t('Выйти из игры')}</button>
       </div> : panel === 'results' ? <RoundResults game={game} /> : panel === 'guide' && guideContent}
       </div>
     </dialog>
@@ -441,9 +447,10 @@ export default function Club() {
         </button>}
         {turn >= 0 && <div className="turn">
           <b>{turn === me ? t('Твой ход') : t('Ходит ') + player(turn)?.name}</b>
-          {game.seconds > 0 ? <span>{game.seconds}{t(' с')}</span> : <button onClick={() => send('clock')}>{t('Дать 30 с')}</button>}
+          {game.seconds > 0 ? <span>{game.seconds}{t(' с')}</span> : !watching && <button onClick={() => send('clock')}>{t('Дать 30 с')}</button>}
         </div>}
       </div>
+      {watching && <p role="status">{tournament && hand ? t('Ты наблюдаешь за турниром') : players.length + spectators.findIndex(p => p.id === me) < 6 ? t('Ты сыграешь со следующей раздачи') : t('Ты наблюдаешь. Сыграешь, когда освободится место.')}</p>}
       {turn < 0 ? <>
           <div className="dealRow">
             {game.champion ? <strong>{t('🏆 Победа в турнире · ')}{game.champion}</strong> :

@@ -8,8 +8,10 @@ const stakes = [2, 10, 20, 50, 100];
 const tournamentStakes = [10, 20, 30, 50, 100, 200, 400, 800, 1600, 3200, 6400];
 const turnMs = 30_000;
 const absentMs = 120_000;
+const reclaimMs = 30_000;
 const present = p => !p.left && Date.now() - p.seen < absentMs;
 const ready = (p) => !p.folded && p.stack > 0;
+const seated = p => !p.spectator && !p.left;
 const next = (r, id, eligible) => [...r.players.filter(p => p.id > id), ...r.players.filter(p => p.id <= id)].find(eligible);
 const fail = (error) => ({ error });
 
@@ -57,17 +59,32 @@ function event(r, p, kind, amount = 0, cards) {
 }
 
 function transferHost(r) {
-  if (r.players.some(p => p.id === r.host && present(p))) return;
-  const host = r.players.find(present)?.id ?? -1;
+  if (r.players.some(p => p.id === r.host && !p.spectator && present(p))) return;
+  const host = r.players.find(p => !p.spectator && present(p))?.id ?? -1;
   if (r.host !== host) {
     r.host = host;
     r.version++;
   }
 }
 
+function seatWaiting(r) {
+  if (r.turn !== -1 || (r.mode === 'tournament' && r.hand)) return;
+  const queue = r.players.filter(p => p.spectator && present(p));
+  if (!queue.length) return;
+  r.players.forEach(p => { if (!present(p)) p.left = true; });
+  const available = Math.max(0, 6 - r.players.filter(seated).length);
+  const waiting = queue.slice(0, available);
+  for (const p of waiting) {
+    p.spectator = false;
+    p.stack ??= 1000;
+  }
+  if (waiting.length) r.version++;
+  transferHost(r);
+}
+
 function updateChampion(r) {
   if (r.mode !== 'tournament' || !r.hand || r.champion) return;
-  const remaining = r.players.filter(p => !p.left && !p.forfeited && p.stack > 0);
+  const remaining = r.players.filter(p => seated(p) && !p.forfeited && p.stack > 0);
   if (remaining.length === 1) r.champion = remaining[0].name;
 }
 
@@ -122,6 +139,7 @@ function finish(r) {
   r.players.forEach(p => { p.bet = 0; p.paid = 0; });
   r.turn = -1;
   r.deadline = null;
+  seatWaiting(r);
 }
 
 function advance(r, from) {
@@ -150,7 +168,7 @@ function dealStreet(deck, boardLength) {
 }
 
 function canRabbit(r, me) {
-  return me.id === r.host && r.turn === -1 && r.winners.length > 0 && !r.showdown &&
+  return !me.spectator && me.id === r.host && r.turn === -1 && r.winners.length > 0 && !r.showdown &&
     [0, 3, 4].includes(r.board.length) && r.rabbit.length === 0;
 }
 
@@ -166,7 +184,7 @@ function nextStreet(r) {
 function start(r) {
   if (r.champion) return fail('Турнир завершён');
   const tournament = r.mode === 'tournament' && r.hand > 0;
-  const players = r.players.filter(p => (tournament ? !p.left : present(p)) && p.stack > 0 && !p.sittingOut);
+  const players = r.players.filter(p => seated(p) && (tournament || present(p)) && p.stack > 0 && !p.sittingOut);
   if (players.length < 2) return fail('Нужно минимум два игрока с фишками');
   if (!tournament) r.players.forEach(p => { if (!present(p)) p.left = true; });
   if (r.mode === 'tournament') r.bigBlind = tournamentStakes[Math.min(Math.floor(r.hand / 5), tournamentStakes.length - 1)];
@@ -235,6 +253,7 @@ function move(r, p, action, amount) {
 }
 
 function tick(r) {
+  seatWaiting(r);
   transferHost(r);
   const p = r.players.find(p => p.id === r.turn);
   if (p && r.deadline != null && Date.now() >= r.deadline) move(r, p, p.bet === r.wager ? 'call' : 'fold');
@@ -242,7 +261,7 @@ function tick(r) {
 
 function view(r, me) {
   const players = r.players.filter(p => !p.left || (r.turn !== -1 && p.cards.length)).map(p => ({
-    id: p.id, name: p.name, stack: p.stack, bet: p.bet, folded: p.folded, sittingOut: p.sittingOut,
+    id: p.id, name: p.name, stack: p.spectator ? 0 : p.stack, spectator: Boolean(p.spectator), bet: p.bet, folded: p.folded, sittingOut: p.sittingOut,
     shown: p.shown, cards: p.cards.map((card, i) => p === me || p.shown & (1 << i) ? card : '??'),
   }));
   const split = r.turn === -2 ? splitPots(r, r.players.filter(p => !p.folded)) : null;
@@ -259,25 +278,33 @@ function view(r, me) {
 }
 
 function addPlayer(r, token, name) {
-  const previous = r.players.find(p => p.token === token);
-  if (r.mode === 'tournament' && r.hand) {
-    if (!previous || (previous.left && !previous.forfeited)) return fail('Турнир уже начался');
-    Object.assign(previous, { left: false, seen: Date.now() });
-    transferHost(r);
-    r.version++;
-    return;
-  }
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 24) return fail('Имя от 1 до 24 символов');
-  if (r.turn !== -1) return fail('Дождитесь конца раздачи');
-  if (r.players.filter(present).length >= 6) return fail('Стол заполнен');
-  if (r.players.some(p => p !== previous && p.name.toLowerCase() === name.trim().toLowerCase())) return fail('Это имя уже занято');
+  let previous = r.players.find(p => p.token === token);
+  const named = r.players.find(p => p !== previous && p.name.toLowerCase() === name.trim().toLowerCase());
+  if (named) {
+    if (previous || r.mode !== 'cash' || Date.now() - named.seen < reclaimMs ||
+      (r.turn !== -1 && named.cards.length && named.shown !== 3)) return fail('Это имя уже занято');
+    if (r.turn === -1 && named.shown !== 3) Object.assign(named, { cards: [], shown: 0 });
+    previous = named;
+    previous.token = token;
+  }
   if (!previous && r.players.length >= 60) return fail('Слишком много участников стола');
-  r.players.forEach(p => { if (!present(p)) p.left = true; });
-  if (previous) Object.assign(previous, { left: false, seen: Date.now() });
-  else r.players.push({ id: ++r.seat, token, name: name.trim(), stack: 1000, bet: 0, paid: 0,
-    cards: [], shown: 0, folded: true, sittingOut: false, seen: Date.now() });
-  transferHost(r);
-  r.version++;
+  if (previous && !previous.left) return;
+  if (r.turn === -1 && (r.mode === 'cash' || !r.hand)) {
+    r.players.forEach(p => { if (!present(p)) p.left = true; });
+  }
+  const occupied = previous && !previous.spectator && r.turn !== -1 && previous.cards.length;
+  const tournamentSeat = previous && !previous.spectator && previous.forfeited;
+  if (previous) {
+    Object.assign(previous, { left: false, seen: Date.now() });
+    if (!occupied && !tournamentSeat) {
+      Object.assign(previous, { spectator: true, folded: true, bet: 0, paid: 0, cards: [], shown: 0 });
+    }
+  } else {
+    r.players.push({ id: ++r.seat, token, name: name.trim(), stack: null, spectator: true, bet: 0, paid: 0,
+      cards: [], shown: 0, folded: true, sittingOut: false, seen: Date.now() });
+  }
+  seatWaiting(r);
 }
 
 export function poker(body) {
@@ -324,6 +351,11 @@ export function poker(body) {
     r.messages.push({ id: ++r.messageId, from: p.id, name: p.name, text: text.trim(), ...(action === 'throw' ? { target } : {}) });
     if (r.messages.length > 50) r.messages.shift();
   } else if (action === 'leave') {
+    if (p.spectator) {
+      p.left = true;
+      if (r.players.every(other => other.left)) rooms.delete(r.room);
+      return view(r, p);
+    }
     const bettingOver = r.turn === -2 && (r.board.length === 5 || r.players.filter(ready).length <= 1);
     if (r.mode === 'tournament' && r.hand) {
       if (r.turn !== -1 && !p.folded && (bettingOver || !p.stack)) return fail('Дождись вскрытия перед выходом из турнира');
@@ -349,10 +381,12 @@ export function poker(body) {
     }
     if (p.forfeited) p.stack = 0;
     if (r.turn === -1) updateChampion(r);
+    seatWaiting(r);
     transferHost(r);
     r.version++;
     if (r.players.every(other => other.left)) rooms.delete(r.room);
   } else {
+    if (p.spectator) return fail('Зритель не может управлять игрой');
     if (version !== r.version) return fail('Состояние стола изменилось');
     if (action === 'clock') {
       if (r.turn < 0 || r.deadline != null) return fail('Таймер недоступен');
@@ -387,7 +421,7 @@ export function poker(body) {
       }
       if (action === 'credit') {
         if (r.mode === 'tournament') return fail('В турнире нет пополнений');
-        const recipient = r.players.find(other => other.id === target && !other.left);
+        const recipient = r.players.find(other => other.id === target && seated(other));
         if (!recipient || recipient.stack !== 0 || !Number.isSafeInteger(amount) || amount < 1 || amount > 1_000_000) {
           return fail('Недопустимое пополнение');
         }
