@@ -298,6 +298,7 @@ export default function Club() {
             const lastMove = game.events.findLast(e => e.hand === hand && e.from === p.id && !['credit', 'win'].includes(e.kind));
             const position = positions[players.length - 1]?.[(i - mine + players.length) % players.length];
             const suffix = p.name.match(/\d{1,3}$/)?.[0] ?? '';
+            const longStack = p.stack >= 10000;
             const payout = game.winners.find(w => w.id === p.id);
             const spectator = !p.stack && (idle || !p.cards.length);
             const badge = p.sittingOut && (idle || !p.cards.length) ? 'На паузе' : spectator ? 'Зритель' : idle || !p.cards.length ? '' : p.folded ? 'Пас' :
@@ -308,19 +309,25 @@ export default function Club() {
             onClick={() => toss(p.id)}>
             <Cards key={hand} cards={p.cards} shown={p.id === me ? p.shown : 0} />
             <b className="avatar">{payout ? '♛' : faces[p.id % 6]}</b>
-            <strong title={p.name}><span>{p.name.slice(0, p.name.length - suffix.length)}</span>{suffix}</strong>
-            <span className="balance"><Chips stack={p.stack} />{p.stack} ♦{p.id === me && ' Вы'}</span>
+            <span className="bankroll">
+              <Chips stack={p.stack} />
+              <span className="identity">
+                <strong title={p.name}><span>{p.name.slice(0, p.name.length - suffix.length)}</span>{suffix}{longStack && p.id === me && ' · Вы'}</strong>
+                <span className="balance" data-long={longStack}>{p.stack}{!longStack && (p.id === me ? ' ♦ Вы' : ' ♦')}</span>
+              </span>
+            </span>
             <span className="positions">
               {game.dealer === p.id && <i title="Дилер">D</i>}
               {game.sb === p.id && <i title="Малый блайнд">SB</i>}
               {game.bb === p.id && <i title="Большой блайнд">BB</i>}
             </span>
-            {p.bet > 0 ? <small key={'bet' + p.bet} className="wager" data-kind={lastMove?.kind} aria-label={'Ставка ' + p.name + ' · ' + p.bet}>
-              <span className="betChips" aria-hidden="true">
-                {Array.from({ length: Math.min(5, Math.ceil(p.bet / (game.bigBlind / 2))) }, (_, n) => <i key={n} />)}
+            {p.bet > 0 ? <small key={hand + '-' + board.length} className="wager" data-kind={lastMove?.kind} aria-label={'Ставка ' + p.name + ' · ' + p.bet}>
+              <Chips stack={p.bet} bets={game.events.filter(e => e.from === p.id && e.hand === hand &&
+                e.street === board.length && e.amount > 0 && e.kind !== 'credit' && e.kind !== 'win')} />
+              <span key={p.bet} className="betInfo">
+                {lastMove && <span className="betAction">{actionLabels[lastMove.kind]}</span>}
+                {p.bet}
               </span>
-              {lastMove && <span className="betAction">{actionLabels[lastMove.kind]}</span>}
-              {p.bet}
             </small> : badge && <small key={'move'+lastMove?.id} data-kind={lastMove?.kind}>{badge}</small>}
           </button>;
           })}

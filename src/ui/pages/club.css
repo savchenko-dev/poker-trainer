@@ -86,7 +86,7 @@
 .club .seat .cards :is(svg,i) { width: var(--pocket); aspect-ratio: 5 / 7; }
 .club .cards i { border: 2px solid ivory; border-radius: 4px; background: repeating-linear-gradient(45deg,#d03e36 0 3px,#ed6f52 3px 6px); }
 .club .turn { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 34px; }
-.club .turn :is(button, span) { white-space: nowrap; color: var(--gold); }
+.club .turn :is(button, span) { flex: none; white-space: nowrap; color: var(--gold); }
 .club .controls { display: grid; justify-items: center; text-align: center; gap: 10px; overflow-wrap: anywhere; }
 .club .moves { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; width: min(100%,620px); }
 .club .moves > button { flex: 1; padding-inline: 5px; }
@@ -178,48 +178,89 @@
 .club .positions i[title="Большой блайнд"] { background: #ff886d; }
 .club .positions i[title="Малый блайнд"] { background: #87e2cc; }
 .club .seat small:where(:not(:empty)) { font-size: 12px; white-space: nowrap; top: auto; bottom: -14px; right: auto; justify-self: center; }
-.towers i, .flyingChip, .betChips i {
-  display: block; width: 19px; height: 10px; border-radius: 50%; border: 1px solid #071c1f;
-  background: radial-gradient(ellipse, var(--chip,#ff5943) 44%, transparent 46%), repeating-conic-gradient(var(--chip,#ff5943) 0 35deg,#fff1ce 35deg 60deg);
-  box-shadow: 0 2px 0 #572621, 0 3px 3px #001b1d;
+.club .bankroll { width: 100%; display: flex; align-items: end; gap: 4px; }
+.club .identity { color: var(--ivory); min-width: 0; flex: 1; }
+.club .balance { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.club .seat .identity .balance[data-long=true] { font-size: clamp(10px,3.2cqw,15px); }
+.club .towers, .club .betChips {
+  display: flex; flex: none; align-items: end; cursor: help; filter: drop-shadow(0 2px 2px #001c1eaa);
+}
+.club .towers { height: 1.25em; margin: 0 0 2px max(-24px,-4cqw); --diameter: 19px; --step: 1.55px; }
+.club .towers[data-wide=true] { --diameter: 15px; }
+.club :is(.towers,.betChips) > span, .club .chipLift { display: flex; flex-direction: column-reverse; isolation: isolate; }
+.club :is(.towers,.betChips) > span + span { margin-left: calc(var(--diameter) * -.19); }
+.club :is(.towers,.betChips,.chipLift) i {
+  position: relative; display: grid; place-items: center; flex: none;
+  width: var(--diameter); height: calc(var(--diameter) * .57); border-radius: 50%;
+  background: linear-gradient(100deg,#ffffff22,transparent 50%,#0002),
+    radial-gradient(ellipse,var(--chip) 0 46%,var(--stripe) 48% 51%,var(--chip) 52% 55%,transparent 57%),
+    repeating-conic-gradient(from 6deg,var(--stripe) 0deg 20deg,var(--chip) 20deg 45deg);
+  box-shadow: inset 0 1px #fffa,inset 0 -1px #0005,0 1px var(--edge),0 2px var(--edge),0 3px #0019169c;
+}
+.club :is(.towers,.betChips,.chipLift) i + i { margin-bottom: calc(var(--step) * 7 / var(--depth,7) - var(--diameter) * .57); }
+.club :is(.towers,.betChips,.chipLift) i:last-child::after {
+  content: attr(data-face); color: var(--ink); font: 900 calc(var(--diameter) * .32)/1 Arial,sans-serif;
+  letter-spacing: -.04em; text-shadow: 0 1px 1px #0002; transform: scaleY(.9);
+}
+.club :is(.betChips,.chipPacket) { --diameter: clamp(16px,3.6cqw,30px); --step: clamp(1.7px,.46cqw,4px); }
+.club .chipPacket { position: absolute; top: 0; left: 0; z-index: 8; pointer-events: none; }
+.club .chipLift {
+  position: absolute; bottom: calc(var(--diameter) * -.285); left: calc(var(--diameter) * -.5);
+  transform-origin: 50% 95%;
+}
+.club .chipShadow {
+  position: absolute; width: var(--diameter); height: calc(var(--diameter) * .57); border-radius: 50%;
+  left: calc(var(--diameter) * -.5); top: calc(var(--diameter) * -.17);
+  background: #001913; opacity: .55; filter: blur(2px);
 }
 .club .seat small.wager {
-  display: flex; align-items: center; max-width: 100%; gap: 4px; padding: 3px 7px 3px 3px; bottom: auto; top: calc(100% + 4px);
-  background: #042828e6; box-shadow: 0 2px 3px #001c1e55; color: #fffaf0; font-variant-numeric: tabular-nums;
+  display: flex; align-items: center; max-width: 100%; gap: 5px; padding: 0; bottom: auto; top: calc(100% + var(--push));
+  background: none; font-variant-numeric: tabular-nums; --push: clamp(4px,calc(11cqh - 42px),48px);
+}
+.club .felt:has(> .cards:empty) .seat small.wager { --push: clamp(6px,9cqh,65px); }
+@container arena (min-width: 700px) {
+  .club .seat:is([data-pos="1"],[data-pos="2"]) .wager { translate: 6cqw 0; }
+  .club .seat:is([data-pos="4"],[data-pos="5"]) .wager { translate: -6cqw 0; }
 }
 .club .seat[data-lower=true]:has(.wager) { padding-block: clamp(2px,1cqh,6px) 10px; }
-.club .seat[data-lower=true] .wager { top: auto; bottom: calc(100% + 4px); }
+.club .seat[data-lower=true] .wager { top: auto; bottom: calc(100% + var(--push)); }
 .club .seat[data-lower=true]:has(.wager) .positions { top: auto; bottom: -10px; }
+.club .betInfo {
+  display: flex; align-items: baseline; gap: 4px; min-width: 0; border-radius: 12px; padding: 3px 7px;
+  background: #042828de; box-shadow: 0 2px 4px #001c1e55; color: #fffaf0;
+}
 .club .wager .betAction { color: #a7efda; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.club .wager[data-kind=allin] { background: #853626; }
+.club .wager[data-kind=allin] .betInfo { background: #853626; }
 .club .wager[data-kind=allin] .betAction { color: #fff4d8; }
-.betChips { display: flex; flex-direction: column-reverse; align-items: center; height: 14px; justify-content: center; }
-.betChips i { flex: none; width: 21px; height: 12px; }
-.betChips i + i { margin-bottom: -9.5px; }
-[data-kind=sb] .betChips { --chip: #6ee1bd; }
-[data-kind=bb] .betChips { --chip: #68b7ff; }
-@container arena (max-width: 520px) or (max-height: 415px) {
-  .club .seat small.wager { padding: 2px 5px 2px 2px; gap: 3px; font-size: 10px; top: 100%; }
-  .club .seat[data-lower=true] small.wager { top: auto; bottom: 100%; }
-  .club .seat[data-lower=true]:has(.wager) .positions { bottom: -8px; }
-  .betChips { height: 12px; }
-  .betChips i { width: 16px; height: 10px; }
-  .betChips i + i { margin-bottom: -8px; }
-}
+.club .betChips { height: 16px; }
 .club [data-kind=allin], .club .flight.allin { background: #ff704c; color: #23130e; }
-.club .balance { display: flex; gap: 4px; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.towers { display: flex; align-items: end; gap: 1px; pointer-events: none; }
-.towers > span { display: flex; flex-direction: column-reverse; }
-.towers i { width: 13px; height: 6px; }
-.towers i + i { margin-bottom: -4.7px; }
-@container arena (max-width: 520px) {
-  .towers > span:not(:first-child) { display: none; }
-  .club .balance { font-size: clamp(11px,3.4cqw,14px); gap: 2px; }
-  .club .seat { padding-inline: 4px; }
+@container arena (min-width: 840px) {
+  .club .seat .towers {
+    position: absolute; right: calc(100% + 9px); bottom: 7px; margin: 0;
+    --diameter: clamp(28px,3.7cqw,39px); --step: clamp(3.2px,.46cqw,4.8px);
+  }
+  .club .seat:is([data-pos="1"],[data-pos="2"]) .towers { right: auto; left: calc(100% + 9px); }
+  .club .felt:has([data-pos="3"]) .seat .towers { --diameter: min(2.6cqw,28px); --step: 3px; }
+  .club .seat .balance, .club .seat strong { font-size: 16px; }
+  .club .seat small.wager { font-size: 14px; gap: 8px; }
+  .club .betInfo { padding: 5px 9px; }
 }
-.towers > span:nth-child(2) { --chip: #5da7ee; }
-.towers > span:nth-child(3) { --chip: #ffd05c; }
-.flyingChip, .flight { pointer-events: none; position: absolute; top: 0; left: 0; opacity: 0; z-index: 6; }
+@container arena (max-width: 520px) {
+  .club .balance { font-size: clamp(11px,3.4cqw,14px); }
+  .club .seat { padding-inline: 4px; }
+  .club .bankroll { gap: 2px; }
+  .club .towers { --diameter: 13px; --step: 1.2px; }
+  .club .towers[data-wide=true] { --diameter: 10px; }
+  .club .towers > span + span { margin-left: calc(var(--diameter) * -.28); }
+}
+@container arena (max-width: 520px) or (max-height: 415px) {
+  .club .seat small.wager { gap: 3px; font-size: 10px; --push: clamp(1px,calc(9cqh - 30px),20px); }
+  .club .seat[data-lower=true]:has(.wager) .positions { bottom: -8px; }
+  .club .betChips { height: 12px; }
+  .club :is(.betChips,.chipPacket) { --diameter: 15px; --step: 1.6px; }
+  .club .betInfo { padding: 2px 4px; gap: 2px; }
+}
+.flight { pointer-events: none; position: absolute; top: 0; left: 0; opacity: 0; z-index: 6; }
 .flight { background: var(--gold); color: #123331; padding: 5px 12px; border-radius: 18px; box-shadow: 0 4px 0 #05252285; font-weight: 900; white-space: nowrap; }
 .flight.fold { background: #ffa48d; }
 .flight.check { background: #9cebd4; }
@@ -259,7 +300,7 @@
 .club .room[data-motion=true] .piece:nth-child(3) { animation-delay: .28s; }
 .club .room[data-motion=true] .felt:has(.seat[data-won=true]) > .cards .piece:nth-child(4):not([data-rabbit]) { animation-delay: .42s; }
 .club .room[data-motion=true] .felt:has(.seat[data-won=true]) > .cards .piece:nth-child(5):not([data-rabbit]) { animation-delay: .56s; }
-.club .room[data-motion=true] :is(.pot,.seat small,.towers i) { animation: tablePop .4s backwards; }
+.club .room[data-motion=true] :is(.pot,.seat small:not(.wager),.betInfo) { animation: tablePop .4s backwards; }
 @keyframes dealCard {
   from { opacity: 0; transform: translate(var(--dealX,0), var(--dealY,0)) scale(.5) rotate(-35deg); }
   75% { transform: translateY(-4px) rotate(4deg); }
@@ -301,7 +342,7 @@
 .club .myHand strong { font-size: 16px; color: var(--ivory); white-space: nowrap; }
 .club .split { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; color: #94e5c4; }
 .club .turn b { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0; }
-.club .turn { min-width: 0; gap: 6px; flex-shrink: 0; max-width: 60%; }
+.club .turn { min-width: 0; gap: 6px; max-width: 60%; }
 .club .moves > button { min-height: 44px; font-variant-numeric: tabular-nums; }
 .club .moves > button:first-child { flex: .65; color: #ffa58d; background: #fb694414; }
 .club .moves > button:last-of-type:not(.gold) { background: #1b604e; }
@@ -412,6 +453,9 @@
 .club .controls output:not(:empty) { position: absolute; bottom: 100%; max-width: 95vw; padding: 4px 12px; border-radius: 10px; background: #431e1b; }
 .club .controls { position: relative; }
 .club[data-motion=true] :is(.won,.winner) { animation: tablePop .4s backwards; }
+@container arena (max-height: 335px) {
+  .club .seat .towers { --step: .92px; margin-bottom: 0; }
+}
 @container arena (min-height: 335px) {
   .club .seat .cards:not(:empty) { margin-bottom: 4px; }
   .club .seat .balance { margin-top: 2px; }
@@ -419,14 +463,18 @@
 }
 @container arena (max-width: 520px) {
   .club .seat strong { font-size: clamp(11px,3.35cqw,14px); }
-  .club .seat .balance { font-weight: 600; gap: 4px; }
+  .club .seat .balance { font-weight: 600; }
   .club .positions i { min-width: 20px; font-style: normal; }
   .club .seat .avatar { font-size: 11px; }
   .club .seat .cards { gap: 3px; }
   .club .seat[data-pos="0"] .cards :is(svg,i) { width: min(var(--pocket),calc(15cqw - 8px)); }
 }
+@container arena (max-height: 450px) {
+  .club .seat[data-pos="3"]:has(.positions i) { top: 3%; }
+}
 @container arena (max-height: 415px) {
   .club .positions { top: -8px; gap: 2px; }
+  .club .seat:is([data-pos="1"],[data-pos="5"]):has(.wager) { top: 98%; }
   .club .positions i { font-size: 9px; min-width: 18px; line-height: 17px; }
   .club .seat small:where(:not(:empty)) { font-size: 10px; bottom: -11px; padding: 1px 5px; }
   .club .pot { font-size: 13px; }
@@ -444,10 +492,10 @@
   .club .seat[data-pos="0"] { --pocket: min(12cqw,9cqh); }
   .club .positions { top: -7px; }
   .club .balance { font-size: 10px; }
-  .towers i { width: 10px; height: 5px; }
-  .towers i + i { margin-bottom: -4px; }
+  .club :is(.towers,.betChips,.chipPacket) { --diameter: 12px; --step: 1.1px; }
   .club .seat small:where(:not(:empty)) { font-size: 9px; bottom: -10px; }
-  .club .seat small.wager { top: 100%; bottom: auto; padding-block: 1px; }
+  .club .seat small.wager { --push: 0px; }
+  .club .felt:has(> .cards:empty) .seat small.wager { --push: 3cqh; }
   .club .seat[data-lower=true]:has(.wager) { padding-block: 2px 7px; }
   .club .seat[data-lower=true]:has(.wager) .positions { bottom: -7px; }
   .club [data-pos="2"], .club [data-pos="4"] { top: 1%; }
@@ -501,7 +549,8 @@
   .club.playing { grid-template: minmax(0,1fr) / minmax(0,1fr) clamp(185px,30vw,300px); }
   .club .controls { grid-area: 1 / 2; border: 0; border-left: 1px solid var(--line); padding-inline: 6px; gap: 8px; }
   .club .dockHead, .club .dealRow { flex-direction: column; gap: 4px; width: 100%; }
-  .club .dockHead > * { max-width: 100%; }
+  .club .dockHead > * { max-width: 100%; min-width: 0; }
+  .club .dockHead .turn { width: 100%; }
   .club .myHand { white-space: normal; }
   .club .dealRow button, .club .moves button.gold { width: 100%; }
   .club .moves > button { font-size: 13px; padding-inline: 2px; }

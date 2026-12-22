@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { chipLabel, chipStyle, splitChips } from './ChipValues';
 import { z } from 'zod';
 import { currentHand } from './ClubHands';
 
@@ -22,12 +23,25 @@ export function describe(event: Action) {
   return actionLabels[kind] + (amount ? ' ' + amount : '');
 }
 
-export function Chips({ stack }: { stack: number }) {
+export function Chips({ stack, bets }: { stack: number; bets?: Action[] }) {
   if (!stack) return null;
-  const count = Math.min(24, Math.ceil(stack / 100));
-  return <span className="towers" aria-hidden="true">
-    {[0, 8, 16].filter(n => n < count).map(n => <span key={n}>
-      {Array.from({ length: Math.min(8, count - n) }, (_, i) => <i key={i} />)}
+  const fullHistory = bets && bets.reduce((sum, e) => sum + e.amount, 0) === stack;
+  const chips = fullHistory
+    ? bets.flatMap(e => splitChips(e.amount, true).map(value => ({ value, action: e.id })))
+    : splitChips(stack, Boolean(bets)).map(value => ({ value, action: undefined }));
+  const piles: { value: number; action: number | undefined }[][] = [];
+  const counts = new Map<number, number>();
+  chips.forEach((chip, i) => {
+    const column = bets && i >= 21 ? i % 3 : Math.floor(i / (bets ? 7 : 15));
+    (piles[column] ??= []).push(chip);
+    counts.set(chip.value, (counts.get(chip.value) ?? 0) + 1);
+  });
+  const breakdown = Array.from(counts, ([value, n]) => n + ' × ' + value).join(' · ');
+  return <span className={bets ? 'betChips' : 'towers'} title={breakdown} data-total={stack}
+    data-wide={piles.length > 3} aria-hidden="true">
+    {piles.map((pile, column) => <span key={column} style={bets && pile.length > 7 ? { '--depth': pile.length } as React.CSSProperties : undefined}>
+      {pile.map(({ value, action }, i) => <i key={i} style={chipStyle(value)} data-value={value}
+        data-action={action} data-face={chipLabel(value)} />)}
     </span>)}
   </span>;
 }
@@ -45,27 +59,130 @@ export function ActionHistory({ events }: { events: Action[] }) {
   </div>;
 }
 
+function visibleRect(element: Element | null) {
+  const rect = element?.getBoundingClientRect();
+  return rect && rect.width > 0 && rect.height > 0 ? rect : undefined;
+}
+
+type Point = { x: number; y: number };
+
+function pushPile(felt: HTMLElement, from: Point, to: Point, values: number[], delay: number, payout: boolean) {
+  const packet = document.createElement('span');
+  packet.className = 'chipPacket';
+  packet.setAttribute('aria-hidden', 'true');
+  const shadow = document.createElement('span');
+  const pile = document.createElement('span');
+  shadow.className = 'chipShadow';
+  pile.className = 'chipLift';
+  packet.append(shadow, pile);
+  for (const value of values) {
+    const chip = document.createElement('i');
+    chip.dataset.face = chipLabel(value);
+    for (const [key, color] of Object.entries(chipStyle(value))) chip.style.setProperty(key, String(color));
+    pile.append(chip);
+  }
+  felt.append(packet);
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const direction = Math.sign(dx || dy);
+  const length = Math.hypot(dx, dy);
+  const lift = Math.min(24, Math.max(11, length * .16));
+  const duration = (payout ? 740 : 970) + values.length * 22;
+  const travel = (fraction: number, bend = 0) =>
+    'translate(' + (from.x + dx * fraction + bend * direction) + 'px,' + (from.y + dy * fraction) + 'px)';
+  const timing = { duration, delay, fill: 'backwards' as const };
+  const path = payout ? [
+    { transform: travel(0), opacity: 0 },
+    { transform: travel(.07), opacity: 1, offset: .16, easing: 'cubic-bezier(.27,.65,.3,1)' },
+    { transform: travel(1), opacity: 1, offset: .92 },
+    { transform: travel(1), opacity: 0 },
+  ] : [
+    { transform: travel(0), opacity: 0 },
+    { transform: travel(0), opacity: 1, offset: .035, easing: 'ease-in-out' },
+    { transform: travel(.32, -lift * .55), offset: .34, easing: 'ease-out' },
+    { transform: travel(.34, -lift * .55), offset: .45, easing: 'cubic-bezier(.29,.01,.15,1)' },
+    { transform: travel(1), offset: .91, opacity: 1 },
+    { transform: travel(1), opacity: 0 },
+  ];
+  packet.animate(path, timing).onfinish = () => packet.remove();
+  if (!payout) {
+    const pose = (height: number, angle: number, scale = 1) =>
+      'translateY(' + height + 'px) rotate(' + (angle * direction) + 'deg) scale(' + scale + ')';
+    pile.animate([
+      { transform: pose(0, 0), easing: 'ease-out' },
+      { transform: pose(-lift, -5, 1.09), offset: .17, easing: 'ease-in' },
+      { transform: pose(1, 1, .99), offset: .34 },
+      { transform: pose(0, 0), offset: .41 },
+      { transform: pose(0, -3), offset: .55 },
+      { transform: pose(0, 2), offset: .84 },
+      { transform: pose(0, 0) },
+    ], timing);
+    shadow.animate([
+      { opacity: .6, transform: 'scale(1)' },
+      { opacity: .22, transform: 'scale(1.45)', offset: .17 },
+      { opacity: .7, transform: 'scale(.96)', offset: .34 },
+      { opacity: .55, transform: 'scale(1)', offset: .41 },
+      { opacity: .55, transform: 'scale(1)' },
+    ], timing);
+    pile.lastElementChild?.animate([
+      { transform: 'none', offset: .68 },
+      { transform: 'translateX(' + direction * 2 + 'px)', offset: .85 },
+      { transform: 'translateX(' + -direction + 'px)', offset: .92 },
+      { transform: 'none' },
+    ], timing);
+  }
+  return duration;
+}
+
+function settleChips() {
+  const felt = document.querySelector('.club .felt');
+  if (!felt) return;
+  felt.querySelectorAll('.betChips i').forEach(chip => chip.getAnimations().forEach(animation => animation.cancel()));
+  felt.querySelectorAll('.flight,.chipPacket').forEach(element => {
+    element.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+    element.remove();
+  });
+}
+
 export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
   const last = useRef<number | undefined>(undefined);
+  const piles = useRef(new Map<string, { stack: DOMRect | undefined; bet: DOMRect | undefined }>());
+  useLayoutEffect(() => {
+    const resize = () => {
+      piles.current.clear();
+      settleChips();
+    };
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
   useLayoutEffect(() => {
     const previous = last.current;
     last.current = events?.at(-1)?.id ?? (events ? 0 : undefined);
     const felt = document.querySelector<HTMLElement>('.club .felt');
-    if (!felt || !events || previous === undefined || !enabled) return;
+    const previousPiles = piles.current;
+    piles.current = new Map(Array.from(felt?.querySelectorAll('.seat') ?? [], seat => [seat.id, {
+      stack: visibleRect(seat.querySelector('.towers > span:first-child i:last-child')),
+      bet: visibleRect(seat.querySelector('.betChips')),
+    }]));
+    if (!felt) return;
+    if (!enabled) return settleChips();
+    if (!events || previous === undefined) return;
     const table = felt.getBoundingClientRect();
     const cx = felt.clientWidth / 2, cy = felt.clientHeight / 2;
-    events.filter(e => e.id > previous).slice(-8).forEach((event, index) => {
+    const point = (rect: DOMRect) => ({
+      x: rect.x + rect.width / 2 - table.x - felt.clientLeft,
+      y: rect.y + rect.height / 2 - table.y - felt.clientTop,
+    });
+    const at = (a: number, b: number, scale: number) => `translate(${a}px,${b}px) translate(-50%,-50%) scale(${scale})`;
+    const pending = events.filter(e => e.id > previous).slice(-8);
+    pending.forEach((event, index) => {
       const source = document.getElementById('seat' + event.from);
       if (!source) return;
-      const seat = source.getBoundingClientRect();
-      const x = seat.x + seat.width/2 - table.x - felt.clientLeft;
-      const y = seat.y + seat.height/2 - table.y - felt.clientTop;
+      const { x, y } = point(source.getBoundingClientRect());
       const delay = index * 240;
       const badge = document.createElement('span');
       badge.className = 'flight ' + event.kind;
       badge.textContent = describe(event);
       felt.append(badge);
-      const at = (a: number, b: number, scale: number) => `translate(${a}px,${b}px) translate(-50%,-50%) scale(${scale})`;
       const tx = x + (cx-x)*.55, ty = y + (cy-y)*.55;
       badge.animate([
         { transform: at(x,y,.4), opacity: 0 },
@@ -74,17 +191,35 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
         { transform: at(tx,ty-15,.9), opacity: 0 },
       ], { duration: 1550, delay }).onfinish = () => badge.remove();
       if (!event.amount || event.kind === 'credit') return;
-      const pile = source.querySelector('.wager')?.getBoundingClientRect();
-      const landingX = pile ? pile.x + pile.width / 2 - table.x - felt.clientLeft : cx;
-      const landingY = pile ? pile.y + pile.height / 2 - table.y - felt.clientTop : cy - 36;
-      for (let i = 0; i < 3; i++) {
-        const chip = document.createElement('i');
-        chip.className = 'flyingChip';
-        felt.append(chip);
-        const path = [at(x,y,1), at(landingX+(i-1)*7,landingY,.82)];
-        chip.animate({ transform: event.kind === 'win' ? path.reverse() : path, opacity: [1,1,1,0] },
-          { duration: 670, easing: 'ease-out', delay: delay+i*90 }).onfinish = () => chip.remove();
-      }
+      const current = piles.current.get(source.id);
+      const old = previousPiles.get(source.id);
+      const payout = event.kind === 'win';
+      const stack = (payout ? current?.stack : old?.stack) ?? current?.stack ?? old?.stack ?? visibleRect(source.querySelector('.balance'));
+      const bet = current?.bet ?? old?.bet ?? visibleRect(source.querySelector('.wager'));
+      const stackPoint = stack ? point(stack) : { x, y };
+      const betPoint = bet ? point(bet) : { x: x + (cx - x) * .32, y: y + (cy - y) * .32 };
+      const origin = payout ? { x: cx, y: cy } : stackPoint;
+      const arrivals = Array.from(source.querySelectorAll('.betChips > span'), column =>
+        Array.from(column.querySelectorAll<HTMLElement>('i[data-action="' + event.id + '"]'))
+      ).filter(column => column.length);
+      const groups = arrivals.length ? arrivals.map(column => column.map(chip => Number(chip.dataset.value)))
+        : [splitChips(event.amount, true)];
+      let group = 0;
+      groups.forEach((values, column) => {
+        for (let i = 0; i < values.length; i += 7) {
+          const batch = values.slice(i, i + 7);
+          const landing = arrivals[column]?.slice(i, i + 7) ?? [];
+          const first = visibleRect(landing[0] ?? null);
+          const target = payout ? stackPoint : first ? point(first) : betPoint;
+          const start = delay + group++ * 120;
+          const duration = pushPile(felt, origin, target, batch, start, payout);
+          for (const chip of landing) {
+            chip.animate([{ opacity: 0 }, { opacity: 1 }], {
+              duration: duration * .1, delay: start + duration * .9, fill: 'backwards',
+            });
+          }
+        }
+      });
     });
   }, [events, enabled]);
 }
