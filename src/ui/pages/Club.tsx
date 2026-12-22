@@ -17,7 +17,7 @@ const table = z.object({
   mode: z.enum(['cash', 'tournament']).optional(), champion: str.nullish(), bigBlind: num.default(10),
   host: num, sb: num, bb: num, events: actionSchema.array(),
   pot: num, pots: num.array().default([]), refund: num.default(0), board: str.array(), call: num, min: num, max: num, result: str,
-  players: z.object({ id: num, name: str, stack: num, bet: num, sittingOut: z.boolean().default(false), spectator: z.boolean().default(false), shown: num, folded: z.boolean(), cards: str.array() }).array(),
+  players: z.object({ id: num, name: str, stack: num, bet: num, sittingOut: z.boolean().default(false), spectator: z.boolean().default(false), away: z.boolean().default(false), shown: num, folded: z.boolean(), cards: str.array() }).array(),
   messages: z.object({ id: num, from: num, name: str, text: str, target: num.optional() }).array(),
 });
 type Game = z.infer<typeof table>;
@@ -126,6 +126,84 @@ function animate({ from, target, text }: Message, motionEnabled: boolean, lang: 
   }
 }
 
+const speechObstacles = '.seat, .seat .cards, .seat .avatar, .seat .towers, .seat .positions, .seat small, .felt > .cards, .felt > .pot, .felt > img, .felt > b, .rabbitResult, .chipPacket, .chipLift';
+
+function positionSpeech(arena: HTMLElement) {
+  const bounds = arena.getBoundingClientRect();
+  const gap = bounds.height < 335 ? 9 : 12;
+  const obstacles = Array.from(arena.querySelectorAll(speechObstacles), part => part.getBoundingClientRect())
+    .filter(rect => rect.width && rect.height);
+  const chat = arena.closest('.room')?.querySelector('aside[data-open=true]');
+  if (chat) obstacles.push(chat.getBoundingClientRect());
+  const placed = new Set<number>();
+  const bubbles = Array.from(arena.querySelectorAll<HTMLElement>('.speechBubble'))
+    .sort((a, b) => Number(b.dataset.placed === 'true') - Number(a.dataset.placed === 'true') ||
+      Number(a.dataset.message) - Number(b.dataset.message));
+  for (const bubble of bubbles) {
+    const seat = bubble.parentElement;
+    if (!seat) continue;
+    const rect = seat.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2, centerY = rect.top + rect.height / 2;
+    const choose = (maxDistance: number) => {
+      const w = bubble.offsetWidth, h = bubble.offsetHeight;
+      if (w + gap * 2 > bounds.width || h + gap * 2 > bounds.height) return;
+      const xs = new Set([centerX - w / 2, rect.left, rect.right - w, bounds.left + gap, bounds.right - w - gap]);
+      const ys = new Set([centerY - h / 2, rect.top, rect.bottom - h, bounds.top + gap, bounds.bottom - h - gap]);
+      for (const item of obstacles) {
+        if (item.right < rect.left - maxDistance - w || item.left > rect.right + maxDistance + w ||
+          item.bottom < rect.top - maxDistance - h || item.top > rect.bottom + maxDistance + h) continue;
+        xs.add(item.left - w - gap);
+        xs.add(item.right + gap);
+        ys.add(item.top - h - gap);
+        ys.add(item.bottom + gap);
+      }
+      let best: DOMRect | undefined;
+      let score = Infinity;
+      for (const left of xs) for (const top of ys) {
+        const candidate = new DOMRect(
+          Math.max(bounds.left + gap, Math.min(left, bounds.right - w - gap)),
+          Math.max(bounds.top + gap, Math.min(top, bounds.bottom - h - gap)), w, h);
+        const distance = Math.hypot(Math.max(rect.left - candidate.right, candidate.left - rect.right, 0),
+          Math.max(rect.top - candidate.bottom, candidate.top - rect.bottom, 0));
+        if (distance > maxDistance || obstacles.some(item =>
+          candidate.right + gap > item.left && candidate.left - gap < item.right &&
+          candidate.bottom + gap > item.top && candidate.top - gap < item.bottom)) continue;
+        const centerDistance = Math.hypot(candidate.left + w / 2 - centerX, candidate.top + h / 2 - centerY);
+        if (centerDistance < score) {
+          best = candidate;
+          score = centerDistance;
+        }
+      }
+      return best;
+    };
+    bubble.style.visibility = 'hidden';
+    delete bubble.dataset.placed;
+    let best: DOMRect | undefined;
+    for (const displaced of [false, true]) {
+      bubble.dataset.displaced = String(displaced);
+      for (const size of ['full', 'compact', 'tiny']) {
+        bubble.dataset.size = size;
+        best = choose(displaced ? Math.min(150, bounds.width * .42) : 44);
+        if (best) break;
+      }
+      if (best) break;
+    }
+    if (!best) continue;
+    bubble.style.left = `${best.left - rect.left - seat.clientLeft}px`;
+    bubble.style.top = `${best.top - rect.top - seat.clientTop}px`;
+    const dx = centerX - (best.left + best.width / 2), dy = centerY - (best.top + best.height / 2);
+    const vertical = Math.abs(dy) / best.height > Math.abs(dx) / best.width;
+    bubble.dataset.tail = vertical ? (dy > 0 ? 'bottom' : 'top') : (dx > 0 ? 'right' : 'left');
+    const offset = vertical ? centerX - best.left : centerY - best.top;
+    bubble.style.setProperty('--tail-offset', `${Math.max(8, Math.min(offset, (vertical ? best.width : best.height) - 8))}px`);
+    bubble.style.visibility = 'visible';
+    bubble.dataset.placed = 'true';
+    obstacles.push(best);
+    placed.add(Number(bubble.dataset.message));
+  }
+  return placed;
+}
+
 export default function Club() {
   const { lang } = useLang();
   const t = clubText(lang);
@@ -134,9 +212,13 @@ export default function Club() {
   const [panel, setPanel] = useState<'guide' | 'settings' | 'results' | 'chat' | null>(null);
   const navigate = useNavigate();
   const [game, setGame] = useState<Game>();
+  const [speech, setSpeech] = useState<Message[]>([]);
+  const speechTimers = useRef(new Map<number, number>());
   const [initialName] = useState(() => localStorage.getItem('clubName') ?? '');
   const [name, setName] = useState(initialName);
   const [token, setToken] = useState(newToken);
+  const [tab] = useState(newToken);
+  const input = useRef(0), acknowledgedInput = useRef(0);
   const pendingSeat = useRef<{ key: string; token: string } | undefined>(undefined);
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false), [copied, setCopied] = useState(false);
@@ -188,16 +270,19 @@ export default function Club() {
       const seatToken = action === 'join' && key
         ? sessionStorage.getItem(key) || localStorage.getItem(key) || legacyToken || pendingSeat.current?.token || token
         : token;
+      const activity = input.current;
+      const visible = document.visibilityState === 'visible';
       const res = await fetch(release ? '/api/poker/' + release : '/api/poker', { method: 'POST', signal: AbortSignal.timeout(6000),
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, room: code, token: seatToken, version, ...extra }) });
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, room: code, token: seatToken, version, tab, visible, activity: activity > acknowledgedInput.current, ...extra }) });
       const data = response.parse(await res.json());
       if (id !== request.current) return;
       setOffline(false);
       if ('error' in data) {
         setError(data.error);
-        if (poll) setGame(undefined);
+        if (poll || data.error === 'Вы отключены за бездействие') setGame(undefined);
         return;
       }
+      acknowledgedInput.current = Math.max(acknowledgedInput.current, activity);
       if (!poll) setError('');
       if (['start', 'next', 'fold', 'call', 'raise', 'rabbit', 'credit'].includes(action)) setPanel(null);
       if (action === 'leave') {
@@ -217,7 +302,23 @@ export default function Club() {
         localStorage.setItem('clubName', player?.name ?? name.trim());
         navigate('/play/' + link, { replace: true });
       }
-      for (const msg of data.messages.slice(-6)) if (last.current !== undefined && msg.id > last.current) animate(msg, motion, lang);
+      const lastMessageId = last.current;
+      if (action === 'create' || action === 'join') setSpeech([]);
+      else if (lastMessageId !== undefined) {
+        const incoming = data.messages.filter(msg => msg.id > lastMessageId);
+        incoming.slice(-6).forEach(msg => animate(msg, motion, lang));
+        const textMessages = incoming.filter(msg => msg.target === undefined && !reactions.includes(msg.text) &&
+          data.players.some(player => player.id === msg.from && !player.spectator));
+        if (textMessages.length) {
+          setSpeech(old => {
+            const latest = new Map(old.map(message => [message.from, message]));
+            for (const message of textMessages) latest.set(message.from, message);
+            return [...latest.values()];
+          });
+        }
+      }
+      setSpeech(old => old.some(msg => !data.players.some(player => player.id === msg.from && !player.spectator))
+        ? old.filter(msg => data.players.some(player => player.id === msg.from && !player.spectator)) : old);
       last.current = data.messages.at(-1)?.id ?? 0;
       if (action === 'say' && 'text' in extra && !reactions.includes(String(extra.text))) setDraft(old => old === extra.text ? '' : old);
       if (data.version !== version && (!myTurn || data.turn !== data.me || data.events.at(-1)?.id !== lastAction)) {
@@ -231,13 +332,69 @@ export default function Club() {
       if (poll) polling.current = false;
       else busy.current = false;
     }
-  }, [room, token, version, navigate, name, initialName, motion, myTurn, lastAction, lang, setPanel, setRaise]);
+  }, [room, token, tab, version, navigate, name, initialName, motion, myTurn, lastAction, lang, setPanel, setRaise]);
+
+  useLayoutEffect(() => {
+    const timers = speechTimers.current;
+    const arena = document.querySelector<HTMLElement>('.club .arena');
+    const position = () => {
+      const placed = arena && speech.length ? positionSpeech(arena) : new Set<number>();
+      for (const [id, timer] of timers) if (!placed.has(id)) {
+        window.clearTimeout(timer);
+        timers.delete(id);
+      }
+      for (const message of speech) if (placed.has(message.id) && !timers.has(message.id)) {
+        timers.set(message.id, window.setTimeout(() => {
+          timers.delete(message.id);
+          setSpeech(old => old.filter(item => item.id !== message.id));
+        }, 5000 + Math.min(5000, message.text.length * 25)));
+      }
+    };
+    position();
+    if (!arena || !speech.length) return;
+    const observer = new ResizeObserver(position);
+    observer.observe(arena);
+    arena.querySelectorAll(speechObstacles).forEach(part => observer.observe(part));
+    return () => observer.disconnect();
+  }, [speech, version, game?.players.length, hideGuide, large, panel]);
+
+  useEffect(() => {
+    const timers = speechTimers.current;
+    return () => {
+      timers.forEach(timer => window.clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (version === undefined) return;
     const timer = setInterval(() => send('poll'), 1000);
     return () => clearInterval(timer);
   }, [send, version]);
+  const atTable = version !== undefined;
+  useEffect(() => {
+    if (!room || !atTable) return;
+    const release = /^([a-f0-9]{12})-/.exec(room)?.[1];
+    const presence = (visible: boolean) => {
+      const activity = input.current;
+      if (navigator.sendBeacon(release ? '/api/poker/' + release : '/api/poker', new Blob([
+        JSON.stringify({ action: 'poll', room: release ? room.slice(13) : room, token, tab, visible, activity: activity > acknowledgedInput.current }),
+      ], { type: 'application/json' }))) acknowledgedInput.current = activity;
+    };
+    const markActive = () => { if (document.visibilityState === 'visible') input.current++; };
+    const away = () => presence(false);
+    const visibility = () => presence(document.visibilityState === 'visible');
+    const events = ['pointerdown', 'pointermove', 'keydown', 'wheel'];
+    events.forEach(event => window.addEventListener(event, markActive, { passive: true }));
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pagehide', away);
+    return () => {
+      events.forEach(event => window.removeEventListener(event, markActive));
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', away);
+      away();
+    };
+  }, [room, token, tab, atTable]);
   const latest = game?.messages.at(-1)?.id;
   useLayoutEffect(() => {
     const box = chat.current;
@@ -261,7 +418,7 @@ export default function Club() {
             t('До последнего игрока. Блайнды растут каждые 5 раздач. Без докупок и позднего входа. После финального олл-ина карты откроются сами.')}</p>
         </div>}
         {room && /^([a-f0-9]{12})-/.exec(room)?.[1] === import.meta.env.VITE_TABLE_VERSION &&
-          <p>{t('В домашней игре спустя 30 секунд без связи любой, у кого есть ссылка, может занять твоё место по имени, если у тебя нет скрытых карт в текущей раздаче.')}</p>}
+          <p>{t('После 5 минут бездействия тебя отключат. В домашней игре любой, у кого есть ссылка, сможет вернуться по твоему имени с твоим стеком.')}</p>}
         <label>{t('Твоё имя')}<input required maxLength={24} placeholder={t('Например, Дон Помидор')} value={name} onChange={e => setName(e.target.value)} /></label>
         <button className="gold" disabled={!name.trim()}>{room ? t('Сесть за стол') : t('Создать стол')} →</button>
         {notice}
@@ -284,7 +441,7 @@ export default function Club() {
   const idle = turn === -1;
   const busted = players.filter(p => p.stack === 0);
   const tournament = game.mode === 'tournament';
-  const canDeal = players.filter(p => p.stack && !p.sittingOut).length >= 2;
+  const canDeal = players.filter(p => p.stack && !p.sittingOut && (tournament || !p.away)).length >= 2;
   const toggleGuide = () => {
     localStorage.setItem('clubHideGuide', String(!hideGuide));
     setHideGuide(!hideGuide);
@@ -336,12 +493,13 @@ export default function Club() {
             const suffix = p.name.match(/\d{1,3}$/)?.[0] ?? '';
             const longStack = p.stack >= 10000;
             const payout = game.winners.find(w => w.id === p.id);
+            const message = speech.find(item => item.from === p.id);
             const spectator = !p.stack && (idle || !p.cards.length);
-            const badge = p.sittingOut && (idle || !p.cards.length) ? t('На паузе') : spectator ? t('Зритель') : !idle && !p.cards.length ? t('Со следующей раздачи') : idle ? '' : p.folded ? t('Пас') :
+            const badge = p.away ? t('Отошёл') : p.sittingOut && (idle || !p.cards.length) ? t('На паузе') : spectator ? t('Зритель') : !idle && !p.cards.length ? t('Со следующей раздачи') : idle ? '' : p.folded ? t('Пас') :
               lastMove && (lastMove.street === board.length || lastMove.kind === 'allin') ? describe(lastMove, lang) : '';
             return <button key={p.id} id={'seat' + p.id} className="seat"
             data-pos={position} data-lower={position === 0 || position === 1 || position === 5}
-            data-won={Boolean(payout)} data-active={turn === p.id} disabled={!aim || p.id === me}
+            data-speaking={Boolean(message)} title={message?.text} data-won={Boolean(payout)} data-active={turn === p.id} disabled={!aim || p.id === me}
             onClick={() => toss(p.id)}>
             <Cards key={hand} cards={p.cards} shown={p.id === me ? p.shown : 0} />
             <b className="avatar">{payout ? '♛' : faces[p.id % 6]}</b>
@@ -361,10 +519,11 @@ export default function Club() {
               <Chips stack={p.bet} bets={game.events.filter(e => e.from === p.id && e.hand === hand &&
                 e.street === board.length && e.amount > 0 && e.kind !== 'credit' && e.kind !== 'win')} />
               <span key={p.bet} className="betInfo">
-                {lastMove && <span className="betAction">{actionLabels[lang][lastMove.kind]}</span>}
+                {p.away ? <span className="betAction">{t('Отошёл')}</span> : lastMove && <span className="betAction">{actionLabels[lang][lastMove.kind]}</span>}
                 {p.bet}
               </span>
             </small> : badge && <small key={'move'+lastMove?.id} data-kind={lastMove?.kind}>{badge}</small>}
+            {message && <span key={'speech' + message.id} className="speechBubble" data-message={message.id}><span className="speechText"><span className="speechName">{message.name}: </span>{message.text}</span></span>}
           </button>;
           })}
         </div>
