@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useLang } from './i18n/LanguageContext';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { HandsProvider } from './state/HandsContext';
 import { SessionProvider } from './state/SessionContext';
 import { SettingsProvider } from './state/SettingsContext';
@@ -21,11 +21,23 @@ import { Trainer } from './ui/pages/Trainer';
 
 const Club = lazy(() => import('./ui/pages/Club'));
 
+function PageTitle() {
+  const { pathname } = useLocation();
+  const { lang, t } = useLang();
+  useEffect(() => {
+    document.title = /^\/play(?:\/|$)/.test(pathname)
+      ? lang === 'ru' ? 'Покер с друзьями · Tomato Club' : 'Poker with friends · Tomato Club'
+      : t.home.title;
+  }, [pathname, lang, t]);
+  return null;
+}
+
 export function App() {
   const { t } = useLang();
   useEffect(startSync, []);
   return (
     <BrowserRouter>
+      <PageTitle />
       <SettingsProvider>
         <StatsProvider>
           <HandsProvider>

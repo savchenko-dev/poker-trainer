@@ -1,3 +1,5 @@
+import { clubText } from '../../i18n/club';
+import { useLang, type Lang } from '../../i18n/LanguageContext';
 import { formatCard, parseCard } from '../../engine/cards';
 import { evaluate, HandCategory } from '../../engine/handEval';
 
@@ -24,26 +26,28 @@ const hints = [
   'Четыре одного ранга. При равенстве решает пятая карта.',
   'Пять подряд одной масти. Выигрывает более высокий ряд.',
   'От десятки до туза одной масти. Сильнее руки нет.',
-];
+] as const;
 const ranks = ['', '', 'двойки', 'тройки', 'четвёрки', 'пятёрки', 'шестёрки', 'семёрки',
-  'восьмёрки', 'девятки', 'десятки', 'валеты', 'дамы', 'короли', 'тузы'];
+  'восьмёрки', 'девятки', 'десятки', 'валеты', 'дамы', 'короли', 'тузы'] as const;
 const glyphs: Record<string, string> = { s: '♠', h: '♥', d: '♦', c: '♣' };
 
 export function cardLabel(code: string) {
   return code.slice(0, 1).replace('T', '10') + glyphs[code.slice(1)];
 }
 
-export function currentHand(hole: string[], board: string[]) {
+export function currentHand(hole: string[], board: string[], lang: Lang) {
+  const t = clubText(lang);
+  const localizedRanks = ranks.map(rank => rank ? t(rank) : '');
   if (!hole.length) return { index: -1, name: '', title: '', best: [] };
   let cards = [...board, ...hole].map(parseCard).filter(card => card !== null);
   const score = evaluate(cards);
   const [high, low] = score.tiebreak;
   const index = score.category === HandCategory.StraightFlush && high === 14 ? 9 : score.category;
-  const name = hands[index]?.[0] ?? '';
+  const name = hands[index] ? t(hands[index][0]) : '';
   let detail = '';
-  if (high && (index === 1 || index === 3 || index === 7)) detail = ranks[high] ?? '';
-  if (high && low && index === 2) detail = ranks[high] + ' и ' + ranks[low];
-  if (high && low && index === 6) detail = ranks[high] + ' + ' + ranks[low];
+  if (high && (index === 1 || index === 3 || index === 7)) detail = localizedRanks[high] ?? '';
+  if (high && low && index === 2) detail = localizedRanks[high] + t(' и ') + localizedRanks[low];
+  if (high && low && index === 6) detail = localizedRanks[high] + ' + ' + localizedRanks[low];
   if (index === 0 || index === 4 || index === 5 || index === 8) detail = high === 10 ? '10' : '23456789TJQKA'.charAt((high ?? 2) - 2);
   for (let i = cards.length - 1; cards.length > 5 && i >= 0; i--) {
     const rest = cards.filter((_, n) => n !== i);
@@ -59,23 +63,26 @@ export function currentHand(hole: string[], board: string[]) {
   return { index, name, title: detail ? name + ' · ' + detail : name, best: cards.length === 5 ? cards.map(formatCard) : [] };
 }
 
-function chance(n?: number) {
+function chance(lang: Lang, n?: number) {
   if (n === undefined) return '…';
-  if (n > 0 && n < 0.01) return '<0,01%';
-  if (n > 99.99 && n < 100) return '>99,99%';
-  return n.toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + '%';
+  if (n > 0 && n < 0.01) return lang === 'ru' ? '<0,01%' : '<0.01%';
+  if (n > 99.99 && n < 100) return lang === 'ru' ? '>99,99%' : '>99.99%';
+  return n.toLocaleString(lang, { maximumFractionDigits: 2 }) + '%';
 }
 
 export function HandGuide({ combo, hole, odds }: { combo: ReturnType<typeof currentHand>; hole: string[]; odds: number[] }) {
+  const { lang } = useLang();
+  const t = clubText(lang);
+  const localizedHints = hints.map(t);
   const count = combo.best.filter(card => hole.includes(card)).length;
   return <div className="guide">
-    <strong>Комбинации</strong>
+    <strong>{t('Комбинации')}</strong>
     {combo.title && <div className="yourFive">
-      <b>У тебя · {combo.title}</b>
+      <b>{t('У тебя · ')}{combo.title}</b>
       <div>{(combo.best.length ? combo.best : hole).map(cardLabel).join(' ')}</div>
-      <span>{combo.best.length ? ['Играет стол', 'Одна твоя карта', 'Обе твои карты'][count] : 'После флопа выберем лучшие пять'}</span>
+      <span>{combo.best.length ? [t('Играет стол'), t('Одна твоя карта'), t('Обе твои карты')][count] : t('После флопа выберем лучшие пять')}</span>
     </div>}
-    <div className="rankKey"><span>↑ Сильнее</span>{hole.length > 0 && <span>Шанс к риверу</span>}</div>
+    <div className="rankKey"><span>{t('↑ Сильнее')}</span>{hole.length > 0 && <span>{t('Шанс к риверу')}</span>}</div>
     <ol>{hands.map(([name, example, primary], i) => <li key={name} aria-current={combo.index === i}>
       <details>
         <summary>
@@ -84,13 +91,13 @@ export function HandGuide({ combo, hole, odds }: { combo: ReturnType<typeof curr
             <span className="mini" key={code} data-red={/[hd]$/.test(code)} data-muted={n >= primary}>
               <b>{code[0] === 'T' ? '10' : code[0]}</b><i>{glyphs[code.slice(1)]}︎</i>
             </span>)}</span>
-          <span className="rankName">{name}
-            {hole.length > 0 && <span className="chance">{chance(odds[i])}</span>}
+          <span className="rankName">{t(name)}
+            {hole.length > 0 && <span className="chance">{chance(lang, odds[i])}</span>}
           </span>
         </summary>
-        <p>{hints[i]} {primary < 5 && 'При равенстве сравнивают оставшиеся карты.'}</p>
+        <p>{localizedHints[i]} {primary < 5 && t('При равенстве сравнивают оставшиеся карты.')}</p>
       </details>
     </li>).reverse()}</ol>
-    <div className="rankKey"><span>↓ Слабее</span><span>Нажми на ряд для подсказки</span></div>
+    <div className="rankKey"><span>{t('↓ Слабее')}</span><span>{t('Нажми на ряд для подсказки')}</span></div>
   </div>;
 }

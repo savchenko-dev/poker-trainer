@@ -15,15 +15,13 @@ export const LanguageContext = createContext<LanguageValue>({ lang: 'en', setLan
 function initialLang(): Lang {
   const saved = loadItem('lang');
   if (saved === 'en' || saved === 'ru') return saved;
-  const preferred = navigator.languages?.length ? navigator.languages : [navigator.language];
-  return preferred.some((tag) => tag.toLowerCase().startsWith('ru')) ? 'ru' : 'en';
+  return /^ru(-|$)/i.test(navigator.language) ? 'ru' : 'en';
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState(initialLang);
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = DICTS[lang].home.title;
   }, [lang]);
   const setLang = useCallback((next: Lang, queue = true) => {
     saveItem('lang', next);

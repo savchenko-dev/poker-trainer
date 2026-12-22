@@ -1,3 +1,5 @@
+import { clubText } from '../../i18n/club';
+import { useLang, type Lang } from '../../i18n/LanguageContext';
 import { useLayoutEffect, useRef } from 'react';
 import { chipLabel, chipStyle, splitChips } from './ChipValues';
 import { z } from 'zod';
@@ -11,16 +13,19 @@ export const actionSchema = z.object({
 });
 type Action = z.infer<typeof actionSchema>;
 export const actionLabels = {
-  sb: 'SB', bb: 'BB', check: 'Чек', call: 'Колл', bet: 'Ставка', raise: 'Рейз',
-  fold: 'Пас', allin: 'Олл-ин', credit: 'Пополнение', win: 'Выигрыш',
+  ru: { sb: 'SB', bb: 'BB', check: 'Чек', call: 'Колл', bet: 'Ставка', raise: 'Рейз',
+    fold: 'Пас', allin: 'Олл-ин', credit: 'Пополнение', win: 'Выигрыш' },
+  en: { sb: 'SB', bb: 'BB', check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise',
+    fold: 'Fold', allin: 'All-in', credit: 'Credit', win: 'Win' },
 };
 
-export function describe(event: Action) {
+export function describe(event: Action, lang: Lang) {
+  const t = clubText(lang);
   const { kind, amount, total } = event;
   if (kind === 'win') return '♛ +' + amount;
-  if (kind === 'raise') return 'Рейз до ' + total;
-  if (kind === 'allin') return 'Олл-ин ' + total;
-  return actionLabels[kind] + (amount ? ' ' + amount : '');
+  if (kind === 'raise') return t('Рейз до ') + total;
+  if (kind === 'allin') return t('Олл-ин ') + total;
+  return actionLabels[lang][kind] + (amount ? ' ' + amount : '');
 }
 
 export function Chips({ stack, bets }: { stack: number; bets?: Action[] }) {
@@ -47,14 +52,16 @@ export function Chips({ stack, bets }: { stack: number; bets?: Action[] }) {
 }
 
 export function ActionHistory({ events }: { events: Action[] }) {
+  const { lang } = useLang();
+  const t = clubText(lang);
   return <div className="history actions" role="log">
-    {!events.length && <p>Здесь появятся ставки и ходы игроков.</p>}
+    {!events.length && <p>{t('Здесь появятся ставки и ходы игроков.')}</p>}
     {events.toReversed().map(e => <div key={e.id}>
-      <small>№{e.hand} · {['Префлоп', '', '', 'Флоп', 'Тёрн', 'Ривер'][e.street]}</small>
-      <b>{e.name}</b> · {describe(e)}
-      {e.kind === 'win' && <small>{e.cards?.length ? currentHand(e.cards.slice(0, 2), e.cards.slice(2)).title : 'Без вскрытия'}</small>}
+      <small>{lang === 'ru' ? '№' : '#'}{e.hand} · {[t('Префлоп'), '', '', t('Флоп'), t('Тёрн'), t('Ривер')][e.street]}</small>
+      <b>{e.name}</b> · {describe(e, lang)}
+      {e.kind === 'win' && <small>{e.cards?.length ? currentHand(e.cards.slice(0, 2), e.cards.slice(2), lang).title : t('Без вскрытия')}</small>}
       {e.amount > 0 && e.total !== e.amount && !['win', 'credit'].includes(e.kind) &&
-        <span> (+{e.amount}, всего {e.total})</span>}
+        <span> (+{e.amount}{t(', всего ')}{e.total})</span>}
     </div>)}
   </div>;
 }
@@ -144,6 +151,7 @@ function settleChips() {
 }
 
 export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
+  const { lang } = useLang();
   const last = useRef<number | undefined>(undefined);
   const piles = useRef(new Map<string, { stack: DOMRect | undefined; bet: DOMRect | undefined }>());
   useLayoutEffect(() => {
@@ -181,7 +189,7 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
       const delay = index * 240;
       const badge = document.createElement('span');
       badge.className = 'flight ' + event.kind;
-      badge.textContent = describe(event);
+      badge.textContent = describe(event, lang);
       felt.append(badge);
       const tx = x + (cx-x)*.55, ty = y + (cy-y)*.55;
       badge.animate([
@@ -221,5 +229,5 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
         }
       });
     });
-  }, [events, enabled]);
+  }, [events, enabled, lang]);
 }

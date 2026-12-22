@@ -89,7 +89,7 @@ export function chipStyle(value: number): CSSProperties {
 }
 
 export function chipLabel(value: number): string {
-  if (value >= 1000000) return value / 1000000 + 'М';
-  if (value >= 1000) return value / 1000 + 'К';
+  if (value >= 1000000) return value / 1000000 + 'M';
+  if (value >= 1000) return value / 1000 + 'K';
   return String(value);
 }
