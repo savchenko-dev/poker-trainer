@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { parseCard } from '../../engine/cards';
 import { PlayingCard } from '../components/PlayingCard';
+import { cardLabel, currentHand, HandGuide } from './ClubHands';
+import { actionSchema, ActionHistory, Chips, describe, useTableMotion } from './ClubActions';
 import './club.css';
 
 const num = z.number(), str = z.string();
 const table = z.object({
   room: str, me: num, version: num, hand: num, dealer: num, turn: num, seconds: num,
+  winners: z.object({ id: num, name: str, amount: num, cards: str.array() }).array(),
+  host: num, sb: num, bb: num, events: actionSchema.array(),
   pot: num, board: str.array(), call: num, min: num, max: num, result: str,
-  players: z.object({ id: num, name: str, stack: num, bet: num, folded: z.boolean(), cards: str.array() }).array(),
+  players: z.object({ id: num, name: str, stack: num, bet: num, shown: num, folded: z.boolean(), cards: str.array() }).array(),
   messages: z.object({ id: num, from: num, name: str, text: str, target: num.optional() }).array(),
 });
 type Game = z.infer<typeof table>;
@@ -18,10 +22,12 @@ const response = z.union([table, z.object({ error: str })]);
 const faces = ['🦊', '🐼', '🐸', '🐯', '🐙', '🐨'];
 const reactions = ['😂', '😎', '🤯', '🔥', '😭', '❤️'];
 
-function Cards({ cards }: { cards: string[] }) {
+function Cards({ cards, best = [], shown = 0 }: { cards: string[]; best?: string[]; shown?: number }) {
   return <div className="cards">{cards.map((code, i) => {
     const card = parseCard(code);
-    return card ? <PlayingCard key={code} card={card} size="sm" /> : <i key={i} />;
+    return <span key={i + code} className="piece" data-best={best.includes(code)} data-shown={Boolean(shown & (1 << i))}>
+      {card ? <PlayingCard card={card} size="sm" /> : <i />}
+    </span>;
   })}</div>;
 }
 
@@ -100,6 +106,8 @@ export default function Club() {
   const [offline, setOffline] = useState(false), [copied, setCopied] = useState(false);
   const [draft, setDraft] = useState('');
   const [motion, setMotion] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [history, setHistory] = useState(false);
+  useTableMotion(game?.events, motion);
   const [aim, setAim] = useState('');
   const [raise, setRaise] = useState(0);
   const busy = useRef(false), polling = useRef(false);
@@ -127,7 +135,6 @@ export default function Club() {
       }
       if (!poll) setError('');
       if (action === 'leave') {
-        sessionStorage.removeItem('seat:' + room);
         location.replace('/play');
         return;
       }
@@ -155,7 +162,10 @@ export default function Club() {
     return () => clearInterval(timer);
   }, [send, version]);
   const latest = game?.messages.at(-1)?.id;
-  useEffect(() => { if (followChat.current && chat.current) chat.current.scrollTop = chat.current.scrollHeight; }, [latest]);
+  useLayoutEffect(() => {
+    const box = chat.current;
+    if (box && followChat.current) box.scrollTop = box.scrollHeight;
+  }, [latest, history]);
 
   const notice = <output role="alert">{offline ? 'Нет связи со столом. Попробуйте ещё раз.' : error}</output>;
   const brand = <b className="brand">♠ Tomato Club</b>;
@@ -179,6 +189,13 @@ export default function Club() {
   const toss = (target: number) => { send('throw', { text: aim, target }); setAim(''); };
   const player = (id: number) => players.find(p => p.id === id);
   const mine = players.findIndex(p => p.id === me);
+  const hero = players[mine];
+  const combo = currentHand(hero?.cards ?? [], board);
+  const host = game.host === me;
+  const idle = turn === -1;
+  const busted = players.filter(p => p.stack === 0);
+  const canDeal = players.length - busted.length >= 2;
+  const next = ['Открыть флоп', '', '', 'Открыть тёрн', 'Открыть ривер', 'Вскрытие'][board.length];
   const positions = [[0], [0,3], [0,2,4], [0,1,3,5], [0,1,2,4,5], [0,1,2,3,4,5]];
   const share = <button className="gold" onClick={async () => {
     try { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2500); }
@@ -186,29 +203,74 @@ export default function Club() {
   }}>{copied ? 'Скопировано ✓' : 'Пригласить +'}</button>;
   return <main className="club" id="main">
     <header>{brand}{share}<button onClick={() => confirm('Покинуть стол?') && send('leave')}>Выйти</button></header>
-    <div className="room">
+    <div className="room" data-motion={motion}>
+      <HandGuide index={combo.index} />
       <section>
         <div className="stakes">Холдем · 5 / 10 <span>{hand ? 'Раздача №' + hand : 'За столом ' + players.length + ' из 6'}</span></div>
+        <div className="host">Ведущий · {host ? 'Вы' : player(game.host)?.name}</div>
         <div className="felt">
           {aim && <button className="cancel" onClick={() => setAim('')}>{aim} Выбери цель · ×</button>}
-          {hand ? <><b>{turn < 0 ? 'Итоги раздачи' : 'Банк · ' + pot}</b><Cards cards={board} /></> :
+          {hand ? <><b key={'pot'+pot} className="pot">{idle ? '♛ ' + game.winners.map(w => w.name).join(' · ') : 'Банк · ' + pot}</b>
+            <Cards key={hand} cards={board} best={combo.best} /></> :
             <><img src="/tomato.svg" alt="" /><b>{players.length < 2 ? 'Ждём друзей' : 'Все в сборе?'}</b></>}
-          {players.map((p, i) => <button key={p.id} id={'seat' + p.id} className="seat"
+          {players.map((p, i) => {
+            const lastMove = game.events.findLast(e => e.hand === hand && e.from === p.id && !['credit', 'win'].includes(e.kind));
+            const spectator = !p.stack && (idle || !p.cards.length);
+            const badge = spectator ? 'Зритель' : !p.cards.length ? '' : p.folded ? 'Пас' :
+              lastMove && (lastMove.street === board.length || lastMove.kind === 'allin') ? describe(lastMove) : '';
+            return <button key={p.id} id={'seat' + p.id} className="seat"
             data-pos={positions[players.length - 1]?.[(i - mine + players.length) % players.length]}
-            data-active={turn === p.id} disabled={!aim || p.id === me}
+            data-won={game.winners.some(w => w.id === p.id)} data-active={turn === p.id} disabled={!aim || p.id === me}
             onClick={() => toss(p.id)}>
-            <Cards cards={p.cards} />
+            <Cards key={hand} cards={p.cards} best={p.id === me ? combo.best : []} shown={p.shown} />
             <strong><b>{faces[p.id % 6]}</b> {p.name}</strong>
-            <span>{p.stack} ♦ {p.id === me && 'Вы'} {game.dealer === p.id && 'Ⓓ'}</span>
-            {hand > 0 && <small>{p.folded ? 'Пас' : p.stack === 0 ? 'Олл-ин' : p.bet ? '+' + p.bet : ''}</small>}
-          </button>)}
+            <span>{p.stack} ♦ {p.id === me && 'Вы'}</span>
+            <Chips stack={p.stack} />
+            <span className="positions">
+              {game.dealer === p.id && <i title="Дилер">D</i>}
+              {game.sb === p.id && <i title="Малый блайнд">SB</i>}
+              {game.bb === p.id && <i title="Большой блайнд">BB</i>}
+            </span>
+            <small key={'move'+lastMove?.id} data-kind={lastMove?.kind}>{badge}</small>
+          </button>;
+          })}
+        </div>
+        <div className="myHand" aria-live="polite">
+          {idle && hero?.stack === 0 ? (host ? 'Ты зритель · Можно пополнить стек' : 'Ты зритель · Жди пополнения от ведущего') : combo.title || (hand ? 'Ты зритель' : 'Стек 1 000 · SB 5 · BB 10')}
         </div>
         <div className="reactions">{reactions.map(text => <button key={text} onClick={() => send('say', { text })}>{text}</button>)}</div>
         <div className="controls">
           {notice}
-          {turn < 0 ? <>{game.result && <b>{game.result}</b>}
-            {players.length > 1 ? <button className="gold" onClick={() => send('start')}>{hand ? 'Следующая раздача' : 'Раздать карты'}</button> :
-              <span>Пригласи друзей по ссылке ↑</span>}</> :
+          {turn < 0 ? <>
+            {game.winners.length > 0 && <div className="payouts" role="status">{game.winners.map(w => {
+              const winning = currentHand(w.cards, board);
+              return <div key={w.id} className="winner">
+                <strong>♛ {w.name} · +{w.amount}</strong>
+                <span>{winning.title || 'Победа без вскрытия'}</span>
+                {winning.best.length > 0 && <Cards cards={winning.best} />}
+              </div>;
+            })}</div>}
+            {idle && players.length === 1 ? <span>Пригласи друзей по ссылке ↑</span> :
+              idle && !canDeal ? <span>Нужны два игрока с фишками</span> :
+              host ? <button className="gold" onClick={() => send(idle ? 'start' : 'next')}>
+                {idle ? (hand ? 'Следующая раздача' : 'Раздать карты') : next}
+              </button> : <span>Ждём ведущего · {idle ? 'Раздача' : next}</span>}
+            {idle && hero?.cards.length === 2 && hero.shown !== 3 && <div className="reveal">
+              Показать всем
+              {hero.cards.map((code, i) => <button key={code} disabled={Boolean(hero.shown & (1 << i))}
+                onClick={() => send('reveal', { mask: 1 << i })}>{cardLabel(code)}</button>)}
+              {!hero.shown && <button onClick={() => send('reveal', { mask: 3 })}>Обе</button>}
+            </div>}
+            {idle && host && busted.length > 0 && <form className="credit" onSubmit={e => {
+              e.preventDefault();
+              const data = new FormData(e.currentTarget);
+              send('credit', { target: Number(data.get('target')), amount: Number(data.get('amount')) });
+            }}>
+              <select name="target" aria-label="Кому начислить">{busted.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input name="amount" aria-label="Фишки" type="number" defaultValue="1000" min="1" max="1000000" required />
+              <button>Начислить</button>
+            </form>}
+          </> :
             <><div className="turn">
               <b>{turn === me ? 'Твой ход' : 'Ходит ' + player(turn)?.name}</b>
               {game.seconds > 0 ? <span>Осталось {game.seconds} с</span> :
@@ -216,27 +278,28 @@ export default function Club() {
             </div>
               {turn === me && <div className="moves">
                 <button onClick={() => send('fold')}>Пас</button>
-                <button className="gold" onClick={() => send('call')}>{game.call ? 'Колл ' + game.call : 'Чек'}</button>
+                <button className="gold" onClick={() => send('call')}>{game.call ? (hero?.stack === game.call ? 'Олл-ин ' : 'Колл ') + game.call : 'Чек'}</button>
                 {max > 0 && <><button onClick={() => send('raise', { amount: raise })}>{raise === max ? 'Олл-ин' : 'До'} {raise}</button>
                   <input aria-label="Ставка до" type="range" min={min} max={max} value={raise} onChange={e => setRaise(e.target.valueAsNumber)} /></>}
               </div>}</>}
         </div>
       </section>
       <aside>
-        <h2>Чат стола <span>{players.length} / 6</span></h2>
-        <div className="history" ref={chat} role="log" onScroll={({ currentTarget: box }) => {
+        <h2><button aria-pressed={!history} onClick={() => { followChat.current = true; setHistory(false); }}>Чат</button>
+          <button aria-pressed={history} onClick={() => setHistory(true)}>Ходы</button><span>{players.length} / 6</span></h2>
+        {history ? <ActionHistory events={game.events} /> : <div className="history" ref={chat} role="log" onScroll={({ currentTarget: box }) => {
           followChat.current = box.scrollHeight - box.clientHeight - box.scrollTop < 24;
         }}>
           {!messages.length && <p>Поприветствуй друзей или кинь в кого-нибудь помидор!</p>}
           {messages.map(m => <div key={m.id}><b>{m.name} </b>{m.text} {m.target !== undefined && '→ ' + (player(m.target)?.name ?? 'игрок')}</div>)}
-        </div>
+        </div>}
         <div className="toys">{['🍅','❄️'].map(t => <button key={t} disabled={players.length < 2} aria-pressed={aim === t} onClick={() => setAim(t === aim ? '' : t)}>
           {t} {t === '🍅' ? 'Помидор' : 'Снежок'}</button>)}</div>
         {aim ? <select aria-label="Кому бросить" value="" onChange={e => toss(Number(e.target.value))}>
           <option value="" disabled>Кому бросить {aim}?</option>
           {players.filter(p => p.id !== me).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select> : <button aria-pressed={motion} onClick={() => setMotion(!motion)}>Анимации · {motion ? 'вкл' : 'выкл'}</button>}
-        <form onSubmit={e => { e.preventDefault(); send('say', { text: draft }); }}>
+        <form onSubmit={e => { e.preventDefault(); setHistory(false); send('say', { text: draft }); }}>
           <input aria-label="Сообщение" maxLength={200} placeholder="Написать…" value={draft} onChange={e => setDraft(e.target.value)} />
           <button className="gold" aria-label="Отправить" disabled={!draft.trim()}>↑</button>
         </form>

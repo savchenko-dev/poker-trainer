@@ -5,6 +5,8 @@ const creations = [];
 const ranks = '23456789TJQKA';
 const bigBlind = 10;
 const turnMs = 30_000;
+const absentMs = 120_000;
+const present = p => !p.left && Date.now() - p.seen < absentMs;
 const ready = (p) => !p.folded && p.stack > 0;
 const next = (r, id, eligible) => [...r.players.filter(p => p.id > id), ...r.players.filter(p => p.id <= id)].find(eligible);
 const fail = (error) => ({ error });
@@ -47,6 +49,20 @@ function pay(p, amount) {
   p.paid += paid;
 }
 
+function event(r, p, kind, amount = 0, cards) {
+  r.events.push({ id: ++r.eventId, from: p.id, kind, amount, cards, total: p.bet, street: r.board.length, hand: r.hand, name: p.name });
+  if (r.events.length > 40) r.events.shift();
+}
+
+function transferHost(r) {
+  if (r.players.some(p => p.id === r.host && present(p))) return;
+  const host = r.players.find(present)?.id ?? -1;
+  if (r.host !== host) {
+    r.host = host;
+    r.version++;
+  }
+}
+
 function finish(r) {
   const live = r.players.filter(p => !p.folded);
   const winnings = new Map();
@@ -80,9 +96,16 @@ function finish(r) {
       winnings.set(p.id, (winnings.get(p.id) ?? 0) + amount);
     });
   }
-  r.result = [...winnings].map(([id, amount]) => `${r.players.find(p => p.id === id).name}: +${amount}`).join(', ');
+  r.winners = [...winnings].map(([id, amount]) => {
+    const p = r.players.find(p => p.id === id);
+    if (r.showdown) p.shown = 3;
+    event(r, p, 'win', amount, r.showdown ? [...p.cards, ...r.board] : []);
+    return { id, name: p.name, amount, cards: r.showdown ? p.cards : [] };
+  });
+  r.result = r.winners.map(({ name, amount }) => `${name}: +${amount}`).join(', ');
   r.players.forEach(p => { p.bet = 0; p.paid = 0; });
   r.turn = -1;
+  r.deadline = null;
 }
 
 function advance(r, from) {
@@ -96,6 +119,11 @@ function advance(r, from) {
     r.deadline = null;
     return;
   }
+  r.turn = -2;
+  r.deadline = null;
+}
+
+function nextStreet(r) {
   if (r.board.length === 5) return finish(r);
   r.board.push(...r.deck.splice(0, r.board.length ? 1 : 3));
   r.wager = 0;
@@ -105,23 +133,29 @@ function advance(r, from) {
 }
 
 function start(r) {
-  const players = r.players.filter(p => !p.left && Date.now() - p.seen < 120_000);
-  if (players.length < 2) return fail('Нужно минимум два игрока');
-  r.players = players;
+  const players = r.players.filter(p => present(p) && p.stack > 0);
+  if (players.length < 2) return fail('Нужно минимум два игрока с фишками');
+  r.players.forEach(p => { if (!present(p)) p.left = true; });
   r.deck = deck();
   r.board = [];
   r.result = '';
+  r.winners = [];
   r.showdown = false;
   r.hand++;
   r.players.forEach(p => {
-    p.stack ||= 1000;
-    Object.assign(p, { bet: 0, paid: 0, folded: false, acted: null, cards: r.deck.splice(0, 2) });
+    const dealt = players.includes(p);
+    Object.assign(p, { bet: 0, paid: 0, folded: !dealt, acted: null, shown: 0, cards: dealt ? r.deck.splice(0, 2) : [] });
   });
-  r.dealer = next(r, r.dealer, () => true).id;
-  const small = r.players.length === 2 ? r.players.find(p => p.id === r.dealer) : next(r, r.dealer, () => true);
-  const big = next(r, small.id, () => true);
+  const eligible = p => !p.folded;
+  r.dealer = next(r, r.dealer, eligible).id;
+  const small = players.length === 2 ? players.find(p => p.id === r.dealer) : next(r, r.dealer, eligible);
+  const big = next(r, small.id, eligible);
+  r.sb = small.id;
+  r.bb = big.id;
   pay(small, bigBlind / 2);
+  event(r, small, small.stack === 0 ? 'allin' : 'sb', small.bet);
   pay(big, bigBlind);
+  event(r, big, big.stack === 0 ? 'allin' : 'bb', big.bet);
   r.wager = r.raise = bigBlind;
   advance(r, big.id);
 }
@@ -134,6 +168,8 @@ function limits(r, p) {
 }
 
 function move(r, p, action, amount) {
+  const before = p.bet;
+  const kind = action === 'raise' && r.wager === 0 ? 'bet' : action === 'call' && p.bet === r.wager ? 'check' : action;
   if (action === 'fold') p.folded = true;
   if (action === 'call') pay(p, r.wager - p.bet);
   if (action === 'raise') {
@@ -145,45 +181,51 @@ function move(r, p, action, amount) {
     if (increase >= r.raise) r.raise = increase;
     r.wager = amount;
   }
+  event(r, p, p.stack === 0 && action !== 'fold' ? 'allin' : kind, p.bet - before);
   p.acted = r.wager;
   advance(r, p.id);
   r.version++;
 }
 
 function tick(r) {
+  transferHost(r);
   const p = r.players.find(p => p.id === r.turn);
   if (p && r.deadline != null && Date.now() >= r.deadline) move(r, p, p.bet === r.wager ? 'call' : 'fold');
 }
 
 function view(r, me) {
-  const players = r.players.filter(p => r.turn !== -1 || !p.left).map(p => ({
+  const players = r.players.filter(p => !p.left || (r.turn !== -1 && p.cards.length)).map(p => ({
     id: p.id, name: p.name, stack: p.stack, bet: p.bet, folded: p.folded,
-    cards: p === me || (r.showdown && !p.folded) ? p.cards : p.cards.map(() => '??'),
+    shown: p.shown, cards: p.cards.map((card, i) => p === me || p.shown & (1 << i) ? card : '??'),
   }));
   return {
     room: r.room, me: me.id, version: r.version, hand: r.hand, players, dealer: r.dealer, turn: r.turn,
+    host: r.host, sb: r.sb, bb: r.bb, events: r.events,
     seconds: r.turn === -1 || r.deadline == null ? 0 : Math.max(0, Math.ceil((r.deadline - Date.now()) / 1000)),
     board: r.board, pot: r.players.reduce((sum, p) => sum + p.paid, 0),
     ...(r.turn === me.id ? limits(r, me) : { call: 0, min: 0, max: 0 }),
-    result: r.result, messages: r.messages,
+    result: r.result, winners: r.winners, messages: r.messages,
   };
 }
 
 function addPlayer(r, token, name) {
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 24) return fail('Имя от 1 до 24 символов');
   if (r.turn !== -1) return fail('Дождитесь конца раздачи');
-  const players = r.players.filter(p => !p.left && Date.now() - p.seen < 120_000);
-  if (players.length >= 6) return fail('Стол заполнен');
-  if (players.some(p => p.name.toLowerCase() === name.trim().toLowerCase())) return fail('Это имя уже занято');
-  r.players = players;
-  r.players.push({ id: ++r.seat, token, name: name.trim(), stack: 1000, bet: 0, paid: 0,
-    cards: [], folded: false, seen: Date.now() });
+  const previous = r.players.find(p => p.token === token);
+  if (r.players.filter(present).length >= 6) return fail('Стол заполнен');
+  if (r.players.some(p => p !== previous && p.name.toLowerCase() === name.trim().toLowerCase())) return fail('Это имя уже занято');
+  if (!previous && r.players.length >= 60) return fail('Слишком много участников стола');
+  r.players.forEach(p => { if (!present(p)) p.left = true; });
+  if (previous) Object.assign(previous, { left: false, seen: Date.now() });
+  else r.players.push({ id: ++r.seat, token, name: name.trim(), stack: 1000, bet: 0, paid: 0,
+    cards: [], shown: 0, folded: true, seen: Date.now() });
+  transferHost(r);
   r.version++;
 }
 
 export function poker(body) {
   if (!body || typeof body !== 'object') return fail('Неверный запрос');
-  const { action, token, room, name, version, amount, text, target } = body;
+  const { action, token, room, name, version, amount, text, target, mask } = body;
   if (typeof token !== 'string' || !/^[a-f0-9]{32}$/.test(token)) return fail('Неверный токен');
   let r = rooms.get(room);
   if (action === 'create') {
@@ -194,7 +236,8 @@ export function poker(body) {
     let code;
     do { code = randomBytes(12).toString('hex').toUpperCase(); } while (rooms.has(code));
     r = { room: code, players: [], version: 0, hand: 0, seat: -1, dealer: -1, turn: -1,
-      board: [], result: '', messages: [], messageId: 0, seen: Date.now() };
+      host: -1, sb: -1, bb: -1, board: [], result: '', winners: [], messages: [], messageId: 0,
+      events: [], eventId: 0, deadline: null, seen: Date.now() };
     const error = addPlayer(r, token, name);
     if (error) return error;
     rooms.set(code, r);
@@ -211,6 +254,7 @@ export function poker(body) {
   }
   if (!p || p.left) return fail('Вы не за этим столом');
   p.seen = r.seen = Date.now();
+  transferHost(r);
   if (action === 'poll' || action === 'join') return view(r, p);
   if (action === 'say' || action === 'throw') {
     if (typeof text !== 'string' || !text.trim() || text.length > 200 ||
@@ -223,9 +267,10 @@ export function poker(body) {
     if (r.messages.length > 50) r.messages.shift();
   } else if (action === 'leave') {
     p.left = true;
-    if (r.turn === -1) r.players = r.players.filter(other => other !== p);
-    else if (!p.folded && p.stack > 0) {
+    const bettingOver = r.turn === -2 && (r.board.length === 5 || r.players.filter(ready).length <= 1);
+    if (r.turn !== -1 && !bettingOver && ready(p)) {
       p.folded = true;
+      event(r, p, 'fold');
       const others = r.players.filter(other => other !== p);
       const matched = Math.max(r.board.length ? 0 : bigBlind, ...others.map(other => other.bet));
       if (p.bet > matched) {
@@ -237,20 +282,48 @@ export function poker(body) {
       }
       const { turn, deadline } = r;
       const street = r.board.length;
-      advance(r, turn - 1);
+      if (turn >= 0 || r.players.filter(other => !other.folded).length === 1) advance(r, turn - 1);
       if (r.turn === turn && street === r.board.length) r.deadline = deadline;
     }
+    transferHost(r);
     r.version++;
     if (r.players.every(other => other.left)) rooms.delete(r.room);
   } else {
     if (version !== r.version) return fail('Состояние стола изменилось');
     if (action === 'clock') {
-      if (r.turn === -1 || r.deadline != null) return fail('Таймер недоступен');
+      if (r.turn < 0 || r.deadline != null) return fail('Таймер недоступен');
       r.deadline = Date.now() + turnMs;
-    } else if (action === 'start') {
+    } else if (action === 'start' || action === 'next' || action === 'credit') {
+      if (p.id !== r.host) return fail('Только ведущий');
+      if (action === 'next') {
+        if (r.turn !== -2) return fail('Раунд ещё не завершён');
+        nextStreet(r);
+        r.version++;
+        return view(r, p);
+      }
       if (r.turn !== -1) return fail('Раздача уже идёт');
+      if (action === 'credit') {
+        const recipient = r.players.find(other => other.id === target && !other.left);
+        if (!recipient || recipient.stack !== 0 || !Number.isSafeInteger(amount) || amount < 1 || amount > 1_000_000) {
+          return fail('Недопустимое пополнение');
+        }
+        recipient.stack = amount;
+        event(r, recipient, 'credit', amount);
+        r.version++;
+        return view(r, p);
+      }
       const error = start(r);
       if (error) return error;
+      r.version++;
+    } else if (action === 'reveal') {
+      if (r.turn !== -1 || p.cards.length !== 2 || ![1, 2, 3].includes(mask)) return fail('Карты недоступны');
+      p.shown |= mask;
+      const winner = r.winners.find(w => w.id === p.id);
+      if (winner && p.shown === 3) {
+        winner.cards = p.cards;
+        const payout = r.events.find(e => e.hand === r.hand && e.kind === 'win' && e.from === p.id);
+        if (payout) payout.cards = [...p.cards, ...r.board];
+      }
       r.version++;
     } else {
       if (r.turn !== p.id) return fail('Сейчас не ваш ход');

@@ -39,10 +39,11 @@
 .club label { font-weight: bold; }
 .club label input { margin-top: 6px; font-weight: normal; min-height: 54px; }
 .club .lobby button { font-size: 18px; min-height: 56px; }
-.club .room { display: grid; grid-template-columns: minmax(0,1fr) 310px; gap: 4vw; max-width: 1280px; margin: 24px auto; }
+.club .room { display: grid; grid-template-columns: 200px minmax(0,1fr) 286px; gap: 2vw; max-width: 1540px; margin: 18px auto; }
 .club .felt {
-  height: clamp(300px,43vh,500px);
-  margin: 78px 5%;
+  height: clamp(460px,50vh,540px);
+  container-type: inline-size;
+  margin: 90px 5% 104px;
   position: relative;
   border: 9px solid #134a43;
   border-radius: 44% / 50%;
@@ -64,16 +65,16 @@
 .seat span { color: var(--gold); }
 .seat small:not(:empty) { position: absolute; right: -5px; top: -12px; background: #fff4d8; color: #16352f; border-radius: 12px; padding: 2px 6px; }
 .club [data-pos="0"] { left: 50%; top: 100%; }
-.club [data-pos="1"] { left: 10%; top: 80%; }
-.club [data-pos="2"] { left: 10%; top: 20%; }
+.club [data-pos="1"] { left: 10%; top: 86%; }
+.club [data-pos="2"] { left: 10%; top: 14%; }
 .club [data-pos="3"] { left: 50%; top: 0; }
-.club [data-pos="4"] { left: 90%; top: 20%; }
-.club [data-pos="5"] { left: 90%; top: 80%; }
+.club [data-pos="4"] { left: 90%; top: 14%; }
+.club [data-pos="5"] { left: 90%; top: 86%; }
 .club .cards { display: flex; gap: 4px; }
-.club .cards svg { width: clamp(38px,5vw,68px); }
-.club .seat .cards svg { width: 34px; }
-.club [data-pos="0"] .cards svg { width: 43px; }
-.club .cards i { width: 26px; height: 36px; border: 2px solid ivory; border-radius: 4px; background: repeating-linear-gradient(45deg,#d03e36 0 3px,#ed6f52 3px 6px); }
+.club .cards svg { width: min(18cqw, 88px); }
+.club .seat .cards svg { width: clamp(42px,4.1vw,54px); }
+.club [data-pos="0"] .cards svg { width: clamp(60px,5.4vw,70px); }
+.club .cards i { width: 33px; height: 46px; border: 2px solid ivory; border-radius: 4px; background: repeating-linear-gradient(45deg,#d03e36 0 3px,#ed6f52 3px 6px); }
 .club .turn { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; }
 .club .turn :is(button, span) { white-space: nowrap; color: var(--gold); }
 .club .controls { min-height: 160px; align-content: start; display: grid; justify-items: center; text-align: center; gap: 10px; overflow-wrap: anywhere; }
@@ -93,7 +94,7 @@
 @media (max-width: 960px) {
   .club .room { grid-template-columns: minmax(0,1fr); gap: 24px; max-width: 680px; }
   .club .history { flex: 0 0 135px; }
-  .club .felt { height: 330px; }
+
 }
 @media (max-width: 680px) {
   .club { padding-inline: 14px; }
@@ -105,11 +106,11 @@
   .club .lobby form { width: 100%; padding: 0; gap: 14px; justify-items: center; }
   .club .lobby p { font-size: 16px; }
   .club label { text-align: left; }
-  .club .felt { margin: 72px 6%; height: 350px; }
+
   .club .stakes, .club .lobby small { font-size: 11px; }
-  .club .seat { font-size: 12px; width: min(27vw,112px); }
-  .club .seat .cards svg { width: 28px; }
-  .club [data-pos="0"] .cards svg { width: 36px; }
+  .club .seat { font-size: 12px; }
+  .club .seat .cards svg { width: min(11vw,42px); }
+  .club [data-pos="0"] .cards svg { width: min(13.5vw,58px); }
   .club .moves { font-size: 14px; }
   .club .room { margin: 14px auto; }
 }
@@ -122,3 +123,111 @@
 .toss.impact { font: italic 1000 26px/60px 'Trebuchet MS', sans-serif; -webkit-text-stroke: 5px #142225; paint-order: stroke fill; text-shadow: 2px 4px #142225; }
 .toss.ice.ball::after { content: ""; display: block; margin: 11px auto; width: 38px; height: 38px; border-radius: 48% 52% 47% 53%; background: radial-gradient(circle at 35% 25%, white 18%, #d2faff 54%, #71c7ed 85%); box-shadow: 0 0 12px #9aeaff; }
 .toss.tag { font: bold 14px/28px 'Trebuchet MS', sans-serif; background: #09292a; border-radius: 14px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.club:has(.room) { padding-inline: max(14px, 2vw); }
+.club:has(.room) header { max-width: 1540px; padding-block: 12px; }
+.club .room > section, .club .seat, .club .controls { min-width: 0; grid-template-columns: minmax(0,1fr); }
+.club .host { color: #b6d6c9; font-size: 13px; overflow-wrap: anywhere; }
+.club .guide { border: 1px solid var(--line); background: #041f2270; border-radius: 20px; padding: 14px; align-self: start; }
+.guide summary { font: bold 20px Georgia, serif; }
+.guide ol { list-style: none; margin: 10px 0 0; padding: 0; }
+.guide li { border-radius: 9px; padding: 4px 8px; color: #c9ded6; font-size: 13px; }
+.guide li[aria-current=true] { color: #102b29; background: var(--gold); font-weight: bold; }
+.guide li div { display: flex; gap: 3px; margin-top: 2px; }
+.guide li span { flex: 1; background: #fff8e9; color: #112725; border-radius: 4px; font: bold 13px/23px Georgia, serif; text-align: center; }
+.guide li [data-red=true] { color: #c32d22; }
+@media (min-width: 1140px) {
+  .guide summary { list-style: none; }
+}
+.club .myHand { text-align: center; font-weight: 700; color: var(--gold); min-height: 24px; }
+.club .piece, .club .cards i { display: block; position: relative; border-radius: 5px; }
+.club .piece[data-best=true] { box-shadow: 0 0 0 2px var(--gold), 0 0 11px #ffd56173; }
+.club .piece[data-shown=true]::after { content: '✓'; position: absolute; right: -3px; bottom: -3px; font: bold 11px/15px sans-serif; background: #14624d; color: white; border-radius: 50%; width: 15px; }
+.club .pot { text-align: center; max-width: min(300px, 55cqw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.club .seat { width: clamp(114px,10.5vw,150px); transition: box-shadow .25s, background .25s; }
+.club .seat[data-pos="0"] { width: clamp(144px,12vw,172px); }
+.club .seat[data-won=true] { background: #4a3b17; box-shadow: 0 0 0 3px #ffd566,0 0 20px #ffc34280; }
+.club .positions { position: absolute; left: -9px; top: -10px; display: grid; gap: 3px; }
+.club .positions i { padding: 0 3px; min-width: 23px; border-radius: 14px; background: #fff4d8; color: #132d28; font: 900 11px/22px 'Trebuchet MS', sans-serif; box-shadow: 0 2px 3px #001c1eaa; }
+.club .positions i[title="Большой блайнд"] { background: #ff886d; }
+.club .positions i[title="Малый блайнд"] { background: #87e2cc; }
+.club .seat small:not(:empty) { font-size: 12px; white-space: nowrap; top: auto; bottom: -14px; right: auto; justify-self: center; }
+.club [data-kind=allin], .club .flight.allin { background: #ff704c; color: #23130e; }
+.towers { position: absolute; left: calc(100% - 13px); bottom: 7px; display: flex; align-items: end; gap: 1px; pointer-events: none; }
+[data-pos="4"] .towers, [data-pos="5"] .towers { left: auto; right: calc(100% - 13px); }
+.towers > span { display: flex; flex-direction: column-reverse; }
+.towers i, .flyingChip {
+  display: block; width: 19px; height: 10px; border-radius: 50%; border: 1px solid #071c1f;
+  background: radial-gradient(ellipse, var(--chip,#ff5943) 44%, transparent 46%), repeating-conic-gradient(var(--chip,#ff5943) 0 35deg,#fff1ce 35deg 60deg);
+  box-shadow: 0 2px 0 #572621, 0 3px 3px #001b1d;
+}
+.towers i + i { margin-bottom: -6px; }
+.towers > span:nth-child(2) { --chip: #5da7ee; }
+.towers > span:nth-child(3) { --chip: #ffd05c; }
+.flyingChip, .flight { pointer-events: none; position: absolute; top: 0; left: 0; opacity: 0; z-index: 6; }
+.flight { background: var(--gold); color: #123331; padding: 5px 12px; border-radius: 18px; box-shadow: 0 4px 0 #05252285; font-weight: 900; white-space: nowrap; }
+.flight.fold { background: #ffa48d; }
+.flight.check { background: #9cebd4; }
+.club h2 button { font: bold 18px Georgia, serif; background: none; border: 0; padding: 4px; color: #a2beba; }
+.club h2 button[aria-pressed=true] { color: var(--gold); box-shadow: inset 0 -2px var(--gold); border-radius: 0; }
+.club .actions small { display: block; color: #acc9c2; }
+.club .actions div { border-bottom: 1px solid var(--line); padding-block: 9px; }
+.club .credit, .club .reveal { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; }
+.club .credit input { width: 105px; }
+.club .reveal button, .club .credit button { padding: 6px 10px; flex-shrink: 0; }
+.club .payouts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; }
+.club .winner { display: grid; justify-items: center; gap: 4px; padding: 10px 18px; border-radius: 16px; border: 1px solid #ffd66f99; background: linear-gradient(125deg,#89562252,#fecc4912); }
+.club .winner strong { font: bold 22px Georgia, serif; color: var(--gold); }
+.club .winner .cards svg { width: clamp(39px,4vw,52px); }
+.club .room[data-motion=true] .piece { animation: flipCard .48s backwards cubic-bezier(.2,.72,.24,1); }
+.club .room[data-motion=true] .seat .piece { animation-name: dealCard; }
+.club [data-pos="0"] { --dealY: -140px; }
+.club [data-pos="3"] { --dealY: 140px; }
+.club :is([data-pos="1"],[data-pos="2"]) { --dealX: 130px; }
+.club :is([data-pos="4"],[data-pos="5"]) { --dealX: -130px; }
+.club .room[data-motion=true] .piece:nth-child(2) { animation-delay: .14s; }
+.club .room[data-motion=true] .piece:nth-child(3) { animation-delay: .28s; }
+.club .room[data-motion=true] :is(.pot,.seat small,.turn,.moves,.winner,.towers i,.myHand) { animation: tablePop .4s backwards; }
+.club .room[data-motion=true] .winner { animation-delay: .35s; }
+@keyframes dealCard {
+  from { opacity: 0; transform: translate(var(--dealX,0), var(--dealY,0)) scale(.5) rotate(-35deg); }
+  75% { transform: translateY(-4px) rotate(4deg); }
+}
+@keyframes flipCard {
+  from { opacity: 0; transform: perspective(350px) rotateY(-100deg) translateY(-32px); }
+  75% { transform: perspective(350px) rotateY(9deg) translateY(3px); }
+}
+@keyframes tablePop {
+  from { opacity: 0; transform: translateY(7px) scale(.87); }
+  70% { transform: translateY(-2px) scale(1.04); }
+}
+@media (max-width: 1139px) {
+  .club .room { grid-template-columns: minmax(0,1fr) 270px; }
+  .club .guide { grid-column: 1/-1; padding: 0 12px; }
+  .guide summary { cursor: pointer; font-size: 16px; line-height: 40px; }
+  .guide ol { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); margin-bottom: 12px; }
+}
+@media (max-width: 960px) {
+  .club .room { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .club .room > section { grid-row: 1; }
+  .club .guide { grid-row: 2; }
+}
+@media (max-width: 680px) {
+  .club .seat { width: min(27vw,112px); }
+  .club .seat small:not(:empty) { font-size: 10px; }
+  .club .positions { left: -5px; }
+  .towers i { width: 14px; height: 8px; }
+  .towers i + i { margin-bottom: -5px; }
+  .towers { left: calc(100% - 10px); }
+  [data-pos="4"] .towers, [data-pos="5"] .towers { left: auto; right: calc(100% - 10px); }
+  .club [data-pos="0"] .towers { bottom: 0; }
+  .club .felt { height: clamp(410px, 85vw, 460px); margin: 80px 6% 92px; }
+  .club .seat { padding-inline: 3px; }
+  .club .seat[data-pos="0"] { width: min(31vw,130px); }
+  .club :is([data-pos="2"],[data-pos="4"]) { top: 16%; }
+  .club :is([data-pos="1"],[data-pos="5"]) { top: 84%; }
+  .club .cards i { width: 27px; height: 38px; }
+  .club .flight { font-size: 13px; padding: 4px 8px; }
+  .club .reveal, .club .credit { font-size: 14px; }
+}

@@ -37,5 +37,5 @@ jobs:
         run: ssh mycloud 'sh ~/poker-trainer/remote-deploy.sh'
       - name: smoke
         run: |
-          curl -fsS https://poker.cloud.savchenko.dev/api/health
+          curl -fsS --retry 8 --retry-delay 3 --retry-connrefused https://poker.cloud.savchenko.dev/api/health
           curl -fsS -o /dev/null https://poker.cloud.savchenko.dev/
