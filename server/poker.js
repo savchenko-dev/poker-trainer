@@ -142,10 +142,19 @@ function advance(r, from) {
   r.deadline = null;
 }
 
+function dealStreet(deck, boardLength) {
+  deck.shift();
+  return deck.splice(0, boardLength ? 1 : 3);
+}
+
+function canRabbit(r, me) {
+  return me.id === r.host && r.turn === -1 && r.winners.length > 0 && !r.showdown &&
+    [0, 3, 4].includes(r.board.length) && r.rabbit.length === 0;
+}
+
 function nextStreet(r) {
   if (r.board.length === 5) return finish(r);
-  r.deck.shift();
-  r.board.push(...r.deck.splice(0, r.board.length ? 1 : 3));
+  r.board.push(...dealStreet(r.deck, r.board.length));
   r.wager = 0;
   r.raise = r.bigBlind;
   r.players.forEach(p => { p.bet = 0; p.acted = null; });
@@ -161,6 +170,7 @@ function start(r) {
   if (r.mode === 'tournament') r.bigBlind = tournamentStakes[Math.min(Math.floor(r.hand / 5), tournamentStakes.length - 1)];
   r.deck = deck();
   r.board = [];
+  r.rabbit = [];
   r.result = '';
   r.winners = [];
   r.showdown = false;
@@ -240,7 +250,7 @@ function view(r, me) {
     room: r.room, me: me.id, version: r.version, hand: r.hand, players, dealer: r.dealer, turn: r.turn,
     host: r.host, sb: r.sb, bb: r.bb, bigBlind: r.bigBlind, mode: r.mode, champion: r.champion, events: r.events,
     seconds: r.turn === -1 || r.deadline == null ? 0 : Math.max(0, Math.ceil((r.deadline - Date.now()) / 1000)),
-    board: r.board, pot: r.players.reduce((sum, p) => sum + p.paid, 0),
+    board: r.board, rabbit: r.rabbit, canRabbit: canRabbit(r, me), pot: r.players.reduce((sum, p) => sum + p.paid, 0),
     ...(r.turn === me.id ? limits(r, me) : { call: 0, min: 0, max: 0 }),
     result: r.result, winners: r.winners, messages: r.messages,
   };
@@ -282,7 +292,7 @@ export function poker(body) {
     let code;
     do { code = randomBytes(12).toString('hex').toUpperCase(); } while (rooms.has(code));
     r = { room: code, players: [], version: 0, hand: 0, seat: -1, dealer: -1, turn: -1,
-      host: -1, sb: -1, bb: -1, bigBlind: 10, mode, champion: null, board: [], result: '', winners: [], messages: [], messageId: 0,
+      host: -1, sb: -1, bb: -1, bigBlind: 10, mode, champion: null, board: [], rabbit: [], result: '', winners: [], messages: [], messageId: 0,
       events: [], eventId: 0, deadline: null, seen: Date.now() };
     const error = addPlayer(r, token, name);
     if (error) return error;
@@ -345,6 +355,13 @@ export function poker(body) {
     if (action === 'clock') {
       if (r.turn < 0 || r.deadline != null) return fail('Таймер недоступен');
       r.deadline = Date.now() + turnMs;
+    } else if (action === 'rabbit') {
+      if (!canRabbit(r, p)) return fail('Оставшиеся карты недоступны');
+      const remainingDeck = [...r.deck];
+      while (r.board.length + r.rabbit.length < 5) {
+        r.rabbit.push(...dealStreet(remainingDeck, r.board.length + r.rabbit.length));
+      }
+      r.version++;
     } else if (action === 'sitout') {
       if (r.mode === 'tournament') return fail('В турнире нельзя пропускать раздачи');
       if (typeof sittingOut !== 'boolean') return fail('Неверное состояние паузы');

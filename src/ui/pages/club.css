@@ -8,7 +8,7 @@
   background: radial-gradient(ellipse at 70% 46%, #19625570, transparent 62%), radial-gradient(#fffbce0a 1px, transparent 1px) 0 0/5px 5px, #082e30;
   font: 16px/1.45 'Avenir Next', 'Trebuchet MS', sans-serif;
 }
-.club header, .club .stakes, .club h2, .club .reactions, .club .toys, .club aside form {
+.club header, .club .stakes, .club h2, .club .reactions, .club aside form {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
 .club header { max-width: 1280px; margin: auto; padding: 20px 0; border-bottom: 1px solid var(--line); }
@@ -39,63 +39,56 @@
 .club label { font-weight: bold; }
 .club label input { margin-top: 6px; font-weight: normal; min-height: 54px; }
 .club .lobby button { font-size: 18px; min-height: 56px; }
-.club .room { display: grid; grid-template-columns: 200px minmax(0,1fr) 286px; gap: 2vw; max-width: 1540px; margin: 18px auto; }
+.club .room { display: grid; grid-template-columns: 200px minmax(0,1fr) 286px; gap: 1.5vw; max-width: 1540px; width: 100%; margin: 0 auto; grid-template-rows: minmax(0,1fr); min-height: 0; }
 .club .felt {
-  height: clamp(460px,50vh,540px);
-  container-type: inline-size;
-  margin: 90px 5% 104px;
-  position: relative;
-  border: 9px solid #134a43;
+  position: absolute; inset: 13% 6% 16%;
+  border: min(2cqh,9px) solid #134a43;
   border-radius: 44% / 50%;
   box-shadow: 0 0 0 3px #c49958, 0 0 0 12px #112426, 0 18px 30px #001c1eaa, inset 0 0 38px #05302d;
   background: radial-gradient(#ffffff09 1px, transparent 1px) 0 0/4px 4px, radial-gradient(#278566, #0d5e51);
-  display: grid; place-content: center; justify-items: center; gap: 8px;
+  display: grid; place-content: center; justify-items: center; gap: min(1.3cqh,8px);
 }
 .club .felt::before { content: ''; position: absolute; inset: 5%; border: 1px dashed #fff4d84d; border-radius: inherit; pointer-events: none; }
-.felt img { width: 130px; }
+.felt img { width: min(22cqh,130px); }
 .club .seat {
   position: absolute; transform: translate(-50%,-50%); display: grid; justify-items: center;
-  width: clamp(95px,12vw,148px); padding: 6px; background: #09292a; box-shadow: 0 4px 12px #05272888; font-size: 14px;
+  background: #09292a; box-shadow: 0 4px 12px #05272888; padding: clamp(2px,1cqh,6px);
+  font-size: clamp(11px,2.7cqh,14px); line-height: 1.2; min-height: 0;
 }
 .club .seat:disabled { cursor: default; }
-.club .seat:enabled, .club .toys button[aria-pressed=true] { border-color: #ff795f; background: #713e37; }
+.club .seat:enabled { border-color: #ff795f; background: #713e37; }
 .club .seat:enabled:hover { transform: translate(-50%,-50%) scale(1.05); }
 .club .seat[data-active=true] { box-shadow: 0 0 0 3px var(--gold), 0 0 26px #ffda7359; }
 .seat strong { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .seat span { color: var(--gold); }
 .seat small:not(:empty) { position: absolute; right: -5px; top: -12px; background: #fff4d8; color: #16352f; border-radius: 12px; padding: 2px 6px; }
 .club [data-pos="0"] { left: 50%; top: 100%; }
-.club [data-pos="1"] { left: 10%; top: 86%; }
-.club [data-pos="2"] { left: 10%; top: 14%; }
+.club [data-pos="1"] { left: 10%; top: 90%; }
+.club [data-pos="2"] { left: 10%; top: 10%; }
 .club [data-pos="3"] { left: 50%; top: 0; }
-.club [data-pos="4"] { left: 90%; top: 14%; }
-.club [data-pos="5"] { left: 90%; top: 86%; }
+.club [data-pos="4"] { left: 90%; top: 10%; }
+.club [data-pos="5"] { left: 90%; top: 90%; }
 .club .cards { display: flex; gap: 4px; }
-.club .cards svg { width: min(18cqw, 88px); }
-.club .seat .cards svg { width: clamp(42px,4.1vw,54px); }
-.club [data-pos="0"] .cards svg { width: clamp(60px,5.4vw,70px); }
-.club .cards i { width: 33px; height: 46px; border: 2px solid ivory; border-radius: 4px; background: repeating-linear-gradient(45deg,#d03e36 0 3px,#ed6f52 3px 6px); }
+.club .cards svg { width: min(16cqw, 13cqh, 88px); }
+.club .seat .cards svg { width: min(10cqw, 8.5cqh, 52px); }
+.club [data-pos="0"] .cards svg { width: min(12cqw, 11cqh, 70px); }
+.club .cards i { width: min(8cqw,7.5cqh,33px); aspect-ratio: 5 / 7; border: 2px solid ivory; border-radius: 4px; background: repeating-linear-gradient(45deg,#d03e36 0 3px,#ed6f52 3px 6px); }
 .club .turn { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 34px; }
 .club .turn :is(button, span) { white-space: nowrap; color: var(--gold); }
 .club .controls { display: grid; justify-items: center; text-align: center; gap: 10px; overflow-wrap: anywhere; }
 .club .moves { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; width: min(100%,620px); }
-.club .moves button, .club .toys button { flex: 1; padding-inline: 5px; }
+.club .moves button { flex: 1; padding-inline: 5px; }
 .club aside { background: #031f2266; border: 1px solid var(--line); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .club h2 { font: bold 26px Georgia, serif; margin: 0; }
 .club h2 span { font: 14px 'Trebuchet MS', sans-serif; color: var(--gold); }
-.club .history { overscroll-behavior: contain; flex: 1 1 0; overflow: auto; overflow-wrap: anywhere; min-height: 130px; }
+.club .history { overscroll-behavior: contain; flex: 1 1 0; overflow: auto; overflow-wrap: anywhere; min-height: 0; }
 .club .history div { padding: 4px 0; }
 .club aside b { color: var(--gold); }
-.club .reactions { gap: 0; max-width: 360px; margin: 0 auto 8px; }
+.club .reactions { gap: 0; width: min(100%,440px); margin: 0 auto; }
 .felt .fountain { position: absolute; }
 .club select { height: 48px; width: 100%; background: #103c3b; }
-.club .reactions button { padding: 0; border: none; flex: 1; background: transparent; font-size: 23px; }
+.club .reactions button { padding: 0; border: none; flex: 1; background: transparent; min-height: 0; height: clamp(32px,5dvh,46px); font-size: clamp(18px,3dvh,24px); }
 .toss { position: fixed; left: -60px; top: -30px; width: 120px; text-align: center; line-height: 60px; opacity: 0; z-index: 20; pointer-events: none; font-size: 40px; }
-@media (max-width: 960px) {
-  .club .room { grid-template-columns: minmax(0,1fr); gap: 24px; max-width: 680px; }
-  .club .history { flex: 0 0 135px; }
-
-}
 @media (max-width: 680px) {
   .club { padding-inline: 14px; }
   .club header { padding: 12px 0; }
@@ -108,14 +101,8 @@
   .club label { text-align: left; }
 
   .club .stakes, .club .lobby small { font-size: 11px; }
-  .club .seat { font-size: 12px; }
-  .club .seat .cards svg { width: min(11vw,42px); }
-  .club [data-pos="0"] .cards svg { width: min(13.5vw,58px); }
   .club .moves { font-size: 14px; }
-  .club .room { margin: 14px auto; }
 }
-.club .cancel { position: absolute; top: 24%; left: 50%; transform: translateX(-50%); z-index: 1; background: #093033; padding: 4px 8px; font-size: 13px; white-space: nowrap; }
-.club .cancel:enabled:hover { transform: translateX(-50%); background: #134a43; }
 .toss.sauce { color: #ff543f; }
 .toss.ice { color: #c2faff; }
 .toss.trail { font-size: 10px; filter: drop-shadow(0 0 5px currentColor); }
@@ -124,7 +111,6 @@
 .toss.ice.ball::after { content: ""; display: block; margin: 11px auto; width: 38px; height: 38px; border-radius: 48% 52% 47% 53%; background: radial-gradient(circle at 35% 25%, white 18%, #d2faff 54%, #71c7ed 85%); box-shadow: 0 0 12px #9aeaff; }
 .toss.tag { font: bold 14px/28px 'Trebuchet MS', sans-serif; background: #09292a; border-radius: 14px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.club:has(.room) header { max-width: 1540px; padding-block: 12px; }
 .club .room > section, .club .seat, .club .controls { min-width: 0; grid-template-columns: minmax(0,1fr); }
 .club .host { color: #b6d6c9; font-size: 13px; overflow-wrap: anywhere; }
 .club .guide { border: 1px solid var(--line); background: #041f2270; border-radius: 20px; padding: 14px; align-self: start; }
@@ -139,8 +125,8 @@
 .club .piece[data-shown=true]::after { content: '✓'; position: absolute; right: -3px; bottom: -3px; font: bold 11px/15px sans-serif; background: #14624d; color: white; border-radius: 50%; width: 15px; }
 .club .pot { text-align: center; max-width: min(300px, 55cqw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.club .seat { width: clamp(114px,10.5vw,150px); transition: box-shadow .25s, background .25s; }
-.club .seat[data-pos="0"] { width: clamp(144px,12vw,172px); }
+.club .seat { width: min(26cqw,150px); transition: box-shadow .25s, background .25s; }
+.club .seat[data-pos="0"] { width: min(30cqw,172px); }
 .club .seat[data-won=true] { background: #4a3b17; box-shadow: 0 0 0 3px #ffd566,0 0 20px #ffc34280; }
 .club .positions { position: absolute; left: -9px; top: -10px; display: grid; gap: 3px; }
 .club .positions i { padding: 0 3px; min-width: 23px; border-radius: 14px; background: #fff4d8; color: #132d28; font: 900 11px/22px 'Trebuchet MS', sans-serif; box-shadow: 0 2px 3px #001c1eaa; }
@@ -172,7 +158,7 @@
 .club .reveal button, .club .credit button { padding: 6px 10px; flex-shrink: 0; }
 .club .payouts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; }
 .club .winner { display: grid; justify-items: center; gap: 4px; padding: 10px 18px; border-radius: 16px; border: 1px solid #ffd66f99; background: linear-gradient(125deg,#89562252,#fecc4912); }
-.club .winner strong { font: bold 22px Georgia, serif; color: var(--gold); }
+.club .winner strong { overflow-wrap: anywhere; max-width: 100%; font: bold 22px Georgia, serif; color: var(--gold); }
 .club .winner .cards svg { width: clamp(39px,4vw,52px); }
 .club .room[data-motion=true] .piece { animation: flipCard .48s backwards cubic-bezier(.2,.72,.24,1); }
 .club .room[data-motion=true] .seat .piece { animation-name: dealCard; }
@@ -182,8 +168,7 @@
 .club :is([data-pos="4"],[data-pos="5"]) { --dealX: -130px; }
 .club .room[data-motion=true] .piece:nth-child(2) { animation-delay: .14s; }
 .club .room[data-motion=true] .piece:nth-child(3) { animation-delay: .28s; }
-.club .room[data-motion=true] :is(.pot,.seat small,.turn,.moves,.winner,.towers i,.myHand) { animation: tablePop .4s backwards; }
-.club .room[data-motion=true] .winner { animation-delay: .35s; }
+.club .room[data-motion=true] :is(.pot,.seat small,.towers i) { animation: tablePop .4s backwards; }
 @keyframes dealCard {
   from { opacity: 0; transform: translate(var(--dealX,0), var(--dealY,0)) scale(.5) rotate(-35deg); }
   75% { transform: translateY(-4px) rotate(4deg); }
@@ -200,12 +185,7 @@
   .club .room { grid-template-columns: minmax(0,1fr) 270px; }
   .room > .guide { display: none; }
 }
-@media (max-width: 960px) {
-  .club .room { grid-template-columns: minmax(0,1fr); gap: 14px; }
-  .club .room > section { grid-row: 1; }
-}
 @media (max-width: 680px) {
-  .club .seat { width: min(27vw,112px); }
   .club .seat small:not(:empty) { font-size: 10px; }
   .club .positions { left: -5px; }
   .towers i { width: 14px; height: 8px; }
@@ -213,21 +193,13 @@
   .towers { left: calc(100% - 10px); }
   [data-pos="4"] .towers, [data-pos="5"] .towers { left: auto; right: calc(100% - 10px); }
   .club [data-pos="0"] .towers { bottom: 0; }
-  .club .felt { height: clamp(410px, 85vw, 460px); margin: 80px 6% 92px; }
-  .club .seat { padding-inline: 3px; }
-  .club .seat[data-pos="0"] { width: min(31vw,130px); }
-  .club :is([data-pos="2"],[data-pos="4"]) { top: 16%; }
-  .club :is([data-pos="1"],[data-pos="5"]) { top: 84%; }
-  .club .cards i { width: 27px; height: 38px; }
   .club .flight { font-size: 13px; padding: 4px 8px; }
-  .club .reveal, .club .credit { font-size: 14px; }
 }
 .club.playing {
   padding: 0; height: 100dvh; display: grid; grid-template: minmax(0,1fr) auto / minmax(0,1fr); overflow: hidden;
 }
-.club .tableScroll { overflow: auto; overscroll-behavior: contain; padding: 0 max(14px,2vw) 20px; scrollbar-gutter: stable; }
 .club .controls {
-  gap: 7px; padding: 7px 12px max(11px,env(safe-area-inset-bottom)); background: #082526;
+  align-content: center; min-height: 154px; gap: 6px; padding: 6px 12px max(11px,env(safe-area-inset-bottom)); background: #082526;
   border-top: 1px solid #86ddbe66; box-shadow: 0 -7px 26px #011b1b70; z-index: 8;
 }
 .club .dockHead, .club .sizing, .club .options, .club .formats > div { display: flex; gap: 6px; align-items: center; }
@@ -273,7 +245,6 @@
   .club .controls { padding-inline: 8px; }
   .club .dockHead button, .club .dockHead, .club .options > * { font-size: 13px; padding-inline: 4px; }
   .club .reveal { font-size: 13px; }
-  .club .tableScroll { scrollbar-gutter: auto; }
 }
 @media (max-height: 480px) {
   .club .controls { gap: 4px; padding-block: 4px; }
@@ -285,5 +256,141 @@
   .club header button { font-size: 13px; padding-inline: 5px; }
   .club .sizing > button { padding-inline: 3px; flex: none; }
   .club .sizing input[type=number] { width: 65px; }
+}
+
+.club .dealRow { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
+.club .dealRow .rabbit { color: #a9f3dd; background: #11413e; border-color: #69c8af80; }
+.club .piece[data-rabbit]::before {
+  content: '🐇'; position: absolute; top: -7px; right: -2px; padding: 1px 3px;
+  background: #104540; border: 1px solid #94e5c4; border-radius: 50%; font-size: 11px;
+}
+.club .rabbitResult {
+  max-width: 66cqw; text-align: center; font-size: 13px; font-weight: bold; color: #c6ffed;
+  background: #093535; border-radius: 16px; padding: 4px 10px;
+}
+.club .room[data-motion=true] .piece[data-rabbit="2"]:last-child { animation-delay: .52s; }
+.club .room[data-motion=true] .piece[data-rabbit="4"] { animation-delay: .8s; }
+.club .room[data-motion=true] .piece[data-rabbit="5"] { animation-delay: 1.32s; }
+.club .room[data-motion=true] .rabbitResult { animation: tablePop .35s .48s backwards; }
+.club .room[data-motion=true] .rabbitResult[data-count="2"] { animation-delay: 1s; }
+.club .room[data-motion=true] .rabbitResult[data-count="5"] { animation-delay: 1.8s; }
+@media (max-width: 480px), (max-height: 480px) {
+  .club .dealRow button { flex: 1; padding: 5px 8px; min-height: 42px; font-size: 14px; }
+  .club .rabbitResult { font-size: 12px; }
+}
+.club .tableScroll {
+  display: grid; grid-template: auto minmax(0,1fr) / minmax(0,1fr);
+  min-height: 0; padding: 0 clamp(10px,1.5vw,28px) 5px;
+}
+.club.playing header { width: 100%; max-width: 1540px; padding-block: clamp(4px,1dvh,12px); gap: 6px; }
+.club.playing header button { min-height: 34px; padding: 5px 10px; white-space: nowrap; }
+.club.playing .settingsToggle { font-size: 20px; line-height: 1; }
+.club .room > section { display: flex; flex-direction: column; min-height: 0; }
+.club .arena { position: relative; flex: 1; container: arena / size; }
+.club .stakes { height: clamp(24px,4dvh,36px); letter-spacing: .06em; white-space: nowrap; }
+.club .stakes .host { font-size: inherit; overflow: hidden; text-overflow: ellipsis; text-transform: none; }
+.club .split { font-size: 12px; gap: 2px 8px; }
+.club .room > .guide { scrollbar-width: thin; overflow-y: auto; overscroll-behavior: contain; }
+.club .room > .guide, .club aside { height: calc(100% - 10px); min-height: 0; margin-top: 10px; }
+.club .chatToggle { display: none; }
+.club .stopAim { font-size: 14px; color: var(--gold); }
+.club .reactions button[aria-label] { background: #06282985; border-radius: 50%; }
+.club .settings { padding: 18px 12px; display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+.club .settings :is(.options,.credit) { flex-wrap: wrap; }
+.club .settings .options > * { flex: auto; }
+.club .settings .credit select { height: 36px; padding: 4px 10px; }
+.club .won { color: var(--gold); max-width: 53%; }
+.club .dockHead :is(.won,.myHand) { min-height: 34px; line-height: 1.2; }
+.club .myHand { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.club .controls :is(.reveal,.dealRow) button { min-height: 38px; padding-block: 6px; }
+.club .controls output:not(:empty) { position: absolute; bottom: 100%; max-width: 95vw; padding: 4px 12px; border-radius: 10px; background: #431e1b; }
+.club .controls { position: relative; }
+.club[data-motion=true] :is(.won,.winner) { animation: tablePop .4s backwards; }
+@container arena (max-height: 415px) {
+  .club .positions { left: -5px; top: -6px; gap: 1px; }
+  .club .positions i { font-size: 9px; min-width: 18px; line-height: 17px; }
+  .club .seat small:not(:empty) { font-size: 10px; bottom: -11px; padding: 1px 5px; }
+  .club .pot { font-size: 13px; }
+  .club .rabbitResult { font-size: 11px; padding: 2px 6px; }
+  .club .towers { transform-origin: bottom; scale: .8; }
+  .club .felt { border-width: 5px; }
+}
+@container arena (max-height: 300px) {
+  .club .seat { padding: 2px; font-size: 10px; }
+  .club .seat .cards svg, .club .seat .cards i { width: min(9cqw,8cqh); }
+  .club .seat[data-pos="0"] .cards svg { width: min(12cqw,9cqh); }
+  .club .seat small:not(:empty) { font-size: 9px; bottom: -10px; }
+  .club .positions i { font-size: 8px; min-width: 15px; line-height: 14px; }
+  .club .rabbitResult { max-width: 78cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .club .felt { inset-block: 14% 18%; gap: 3px; }
+  .club .felt > .cards svg { width: 12cqh; }
+}
+@media (max-width: 960px), (max-height: 480px) {
+  .club .room { grid-template-columns: minmax(0,1fr); max-width: 780px; position: relative; }
+  .club .chatToggle { display: block; }
+  .club .room > .guide, .club aside { display: none; }
+  .club aside[data-open=true] {
+    display: flex; position: absolute; inset: 0 0 0 auto; z-index: 7; padding: 12px;
+    background: #0c3836; width: min(100%,340px); box-shadow: 0 10px 40px #001919b8;
+  }
+  .club aside :is(button,input) { min-height: 32px; padding-block: 5px; }
+}
+@media (max-width: 680px), (max-height: 720px) {
+  .club.playing header { padding-block: 4px; }
+  .club.playing header button { font-size: 13px; padding-inline: 7px; }
+  .club.playing .settingsToggle { font-size: 18px; }
+  .club.playing .brand { white-space: nowrap; font-size: clamp(15px,4.8vw,22px); }
+  .club .controls { min-height: 137px; gap: 4px; padding-block: 4px max(6px,env(safe-area-inset-bottom)); }
+  .club .moves { gap: 6px; }
+  .club .moves > button { padding-block: 5px; min-height: 40px; }
+  .club .controls .turn button { min-height: 32px; }
+  .club .controls .reveal button { min-height: 32px; padding-block: 3px; }
+  .club .dealRow { font-size: 14px; }
+}
+@media (max-height: 1000px) {
+  .club .room > .guide { padding: 8px; }
+  .club .room > .guide li { padding-inline: 5px; }
+  .club .room > .guide details:not([open]) summary div { display: none; }
+  .club .room > .guide li { padding-block: clamp(2px,calc(2.5dvh - 15px),9px); }
+}
+@media (max-height: 480px) and (min-width: 520px) {
+  .club.playing { grid-template: minmax(0,1fr) / minmax(0,1fr) clamp(185px,30vw,300px); }
+  .club .controls { grid-area: 1 / 2; border: 0; border-left: 1px solid var(--line); padding-inline: 6px; gap: 8px; }
+  .club .dockHead, .club .dealRow { flex-direction: column; gap: 4px; width: 100%; }
+  .club .dockHead > * { max-width: 100%; }
+  .club .myHand { white-space: normal; }
+  .club .dealRow button, .club .moves button.gold { width: 100%; }
+  .club .moves > button { font-size: 13px; padding-inline: 2px; }
+  .club .sizing, .club .reveal { flex-wrap: wrap; }
+  .club .sizing input[type=range] { flex: 1 1 48%; }
+  .club .sizing > button { flex: auto; padding-inline: 4px; }
+  .club .controls output:not(:empty) { left: 0; top: 0; bottom: auto; }
   .club .tableScroll { padding-inline: 10px; }
+  .club .reactions button { height: 28px; }
+  .club .stakes { font-size: 11px; }
+}
+
+@media (max-height: 850px) {
+  .club:not(.playing) { padding-bottom: 8px; }
+  .club:not(.playing) header { padding-block: 8px; }
+  .club .lobby { min-height: calc(100dvh - 75px); }
+  .club .lobby form { gap: clamp(7px,1.3dvh,12px); padding-block: 8px; }
+  .club .lobby h1 { font-size: clamp(38px,7dvh,60px); }
+  .club .lobby p { font-size: 15px; }
+  .club .lobby img { max-height: 65dvh; }
+}
+@media (max-width: 680px) {
+  .club .lobby img { max-height: clamp(0px,calc(100dvh - 600px),28dvh); }
+  .club .lobby { justify-content: center; }
+}
+@media (max-height: 540px) {
+  .club .lobby img, .club .lobby h1, .club .lobby small { display: none; }
+  .club .lobby { justify-content: center; }
+  .club .lobby form { width: min(100%,560px); gap: 5px; }
+  .club .lobby :is(button,input) { min-height: 34px; padding-block: 4px; }
+  .club .lobby p { font-size: 13px; }
+  .club .lobby form > p { display: none; }
+  .club .formats p { min-height: 0; margin-top: 2px; }
+  .club .lobby label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .club .lobby label input { margin-top: 0; }
 }
