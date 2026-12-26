@@ -429,7 +429,8 @@
 }
 .club.playing header { --header-control: 36px; width: 100%; max-width: 1540px; padding-block: clamp(4px,1dvh,12px); gap: 6px; }
 .club.playing header button { min-height: var(--header-control); padding: 5px 10px; white-space: nowrap; }
-.club.playing header .settingsToggle { display: grid; place-items: center; flex: none; width: var(--header-control); padding: 0; }
+.club.playing header :is(.settingsToggle,.soundToggle) { display: grid; place-items: center; flex: none; width: var(--header-control); padding: 0; }
+.club.playing header .soundToggle[aria-pressed=false] { opacity: .7; }
 .club.playing { font-family: var(--font-ui); }
 .club .room > section { display: flex; flex-direction: column; min-height: 0; }
 .club .arena { position: relative; flex: 1; container: arena / size; }

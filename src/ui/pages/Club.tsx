@@ -7,6 +7,7 @@ import { parseCard } from '../../engine/cards';
 import { PlayingCard } from '../components/PlayingCard';
 import { cardLabel, currentHand, HandGuide } from './ClubHands';
 import { actionLabels, actionSchema, ActionHistory, Chips, describe, useTableMotion } from './ClubActions';
+import { ClubAudio, readClubMute } from './clubAudio';
 import './club.css';
 
 const num = z.number(), str = z.string();
@@ -27,6 +28,31 @@ const faces = ['🦊', '🐼', '🐸', '🐯', '🐙', '🐨'];
 const reactions = ['😂', '😎', '🤔', '🤯', '🔥', '😭', '❤️'];
 const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
 const seatKey = (room: string, name: string) => 'seat:' + room + ':' + name.trim().toLowerCase();
+
+function playTableSounds(audio: ClubAudio, previous: Game, next: Game) {
+  const dealt = next.hand > previous.hand || next.board.length > previous.board.length ||
+    next.rabbit.length > previous.rabbit.length;
+  if (dealt) audio.play('deal');
+
+  const lastEvent = previous.events.at(-1)?.id ?? 0;
+  const events = next.events.filter(event => event.id > lastEvent).slice(-3);
+  let delay = dealt ? 0.18 : 0;
+  let won = false;
+  for (const { kind } of events) {
+    if (kind === 'win') {
+      if (won) continue;
+      won = true;
+      audio.play('win', delay);
+    } else if (kind === 'sb' || kind === 'bb') {
+      continue;
+    } else {
+      const cue = kind === 'check' || kind === 'fold' || kind === 'allin' ? kind : 'chips';
+      audio.play(cue, delay);
+    }
+    delay += 0.16;
+  }
+  if (next.turn === next.me && (previous.turn !== next.turn || dealt)) audio.play('turn', delay);
+}
 
 function Cards({ cards, shown = 0, rabbit = [] }: { cards: string[]; shown?: number; rabbit?: string[] }) {
   return <div className="cards">{[...cards, ...rabbit].map((code, i) => {
@@ -224,6 +250,9 @@ export default function Club() {
   const [offline, setOffline] = useState(false), [copied, setCopied] = useState(false);
   const [draft, setDraft] = useState('');
   const [motion, setMotion] = useState(true);
+  const [muted, setMuted] = useState(readClubMute);
+  const [audio] = useState(() => new ClubAudio(muted));
+  useEffect(() => () => audio.close(), [audio]);
   const [large, setLarge] = useState(() => localStorage.getItem('clubLarge') === 'true');
   const [hideGuide, setHideGuide] = useState(() => localStorage.getItem('clubHideGuide') === 'true');
   const [history, setHistory] = useState(false);
@@ -233,7 +262,7 @@ export default function Club() {
   const busy = useRef(false), polling = useRef(false);
   const request = useRef(0), followChat = useRef(true);
   const chat = useRef<HTMLDivElement>(null);
-  const last = useRef<number | undefined>(undefined);
+  const previousGame = useRef<Game>(undefined);
   const hole = game?.players.find(p => p.id === game.me)?.cards ?? [];
   const exposed = game?.players.flatMap(p => p.id === game.me ? [] : p.cards.filter(c => c !== '??')) ?? [];
   const oddsKey = hole.length === 2 ? hole.join('') + game?.board.join('') + '/' + exposed.join('') : '';
@@ -256,7 +285,10 @@ export default function Club() {
     const poll = action === 'poll';
     if (poll && polling.current) return;
     if (poll) polling.current = true;
-    else busy.current = true;
+    else {
+      busy.current = true;
+      audio.unlock();
+    }
     const id = ++request.current;
     try {
       const release = room ? /^([a-f0-9]{12})-/.exec(room)?.[1] : import.meta.env.VITE_TABLE_VERSION;
@@ -279,7 +311,10 @@ export default function Club() {
       setOffline(false);
       if ('error' in data) {
         setError(data.error);
-        if (poll || data.error === 'Вы отключены за бездействие') setGame(undefined);
+        if (poll || data.error === 'Вы отключены за бездействие') {
+          previousGame.current = undefined;
+          setGame(undefined);
+        }
         return;
       }
       acknowledgedInput.current = Math.max(acknowledgedInput.current, activity);
@@ -302,11 +337,20 @@ export default function Club() {
         localStorage.setItem('clubName', player?.name ?? name.trim());
         navigate('/play/' + link, { replace: true });
       }
-      const lastMessageId = last.current;
+      const previous = previousGame.current;
+      previousGame.current = data;
       if (action === 'create' || action === 'join') setSpeech([]);
-      else if (lastMessageId !== undefined) {
+      else if (previous?.room === data.room) {
+        playTableSounds(audio, previous, data);
+        const lastMessageId = previous.messages.at(-1)?.id ?? 0;
         const incoming = data.messages.filter(msg => msg.id > lastMessageId);
-        incoming.slice(-6).forEach(msg => animate(msg, motion, lang));
+        incoming.slice(-6).forEach((msg, index) => {
+          animate(msg, motion, lang);
+          const delay = index * 0.07;
+          if (msg.target !== undefined) audio.play(msg.text === '❄️' ? 'snow' : 'tomato', delay + (motion ? 0.99 : 0));
+          else if (reactions.includes(msg.text)) audio.play('reaction', delay);
+          else if (msg.from !== data.me) audio.play('chat', delay);
+        });
         const textMessages = incoming.filter(msg => msg.target === undefined && !reactions.includes(msg.text) &&
           data.players.some(player => player.id === msg.from && !player.spectator));
         if (textMessages.length) {
@@ -319,7 +363,6 @@ export default function Club() {
       }
       setSpeech(old => old.some(msg => !data.players.some(player => player.id === msg.from && !player.spectator))
         ? old.filter(msg => data.players.some(player => player.id === msg.from && !player.spectator)) : old);
-      last.current = data.messages.at(-1)?.id ?? 0;
       if (action === 'say' && 'text' in extra && !reactions.includes(String(extra.text))) setDraft(old => old === extra.text ? '' : old);
       if (data.version !== version && (!myTurn || data.turn !== data.me || data.events.at(-1)?.id !== lastAction)) {
         setRaise(data.min);
@@ -332,7 +375,7 @@ export default function Club() {
       if (poll) polling.current = false;
       else busy.current = false;
     }
-  }, [room, token, tab, version, navigate, name, initialName, motion, myTurn, lastAction, lang, setPanel, setRaise]);
+  }, [room, token, tab, version, navigate, name, initialName, motion, myTurn, lastAction, lang, setPanel, setRaise, audio]);
 
   useLayoutEffect(() => {
     const timers = speechTimers.current;
@@ -466,6 +509,11 @@ export default function Club() {
         </button>
         {share}
         <button className="chatToggle" aria-expanded={panel === 'chat'} onClick={() => setPanel(panel === 'chat' ? null : 'chat')}>{t('Чат')}</button>
+        <button type="button" className="soundToggle" aria-label={t('Звук игры')} aria-pressed={!muted}
+          title={t(muted ? 'Включить звук' : 'Выключить звук')} onClick={() => {
+            audio.setMuted(!muted);
+            setMuted(!muted);
+          }}><span aria-hidden="true">{muted ? '🔇' : '🔊'}</span></button>
         <button aria-label={t('Настройки стола')} className="settingsToggle" onClick={() => setPanel(panel === 'settings' ? null : 'settings')}>
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
             <path d="M10.4 2h3.2l.6 2.6 1.5.6L18 3.8 20.2 6l-1.4 2.3.6 1.5 2.6.6v3.2l-2.6.6-.6 1.5 1.4 2.3-2.2 2.2-2.3-1.4-1.5.6-.6 2.6h-3.2l-.6-2.6-1.5-.6L6 20.2 3.8 18l1.4-2.3-.6-1.5-2.6-.6v-3.2l2.6-.6.6-1.5L3.8 6 6 3.8l2.3 1.4 1.5-.6Z" />
