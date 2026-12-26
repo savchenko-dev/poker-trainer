@@ -20,12 +20,21 @@ const table = z.object({
   pot: num, pots: num.array().default([]), refund: num.default(0), board: str.array(), call: num, min: num, max: num, result: str,
   players: z.object({ id: num, name: str, stack: num, bet: num, sittingOut: z.boolean().default(false), spectator: z.boolean().default(false), away: z.boolean().default(false), shown: num, folded: z.boolean(), cards: str.array() }).array(),
   messages: z.object({ id: num, from: num, name: str, text: str, target: num.optional() }).array(),
+  throwables: str.array().default(['🍅', '❄️']),
 });
 type Game = z.infer<typeof table>;
 type Message = Game['messages'][number];
 const response = z.union([table, z.object({ error: str })]);
 const faces = ['🦊', '🐼', '🐸', '🐯', '🐙', '🐨'];
 const reactions = ['😂', '😎', '🤔', '🤯', '🔥', '😭', '❤️'];
+const throwables = [
+  { emoji: '🍅', label: 'Помидор', kind: 'sauce', cue: 'tomato' },
+  { emoji: '❄️', label: 'Снежок', kind: 'ice', cue: 'snow' },
+  { emoji: '💖', label: 'Сердечко', kind: 'heart', cue: 'reaction' },
+  { emoji: '💋', label: 'Поцелуйчик', kind: 'kiss', cue: 'reaction' },
+] as const;
+type Throwable = (typeof throwables)[number];
+const throwDuration = 990;
 const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
 const seatKey = (room: string, name: string) => 'seat:' + room + ':' + name.trim().toLowerCase();
 
@@ -87,20 +96,22 @@ function RoundResults({ game }: { game: Game }) {
   </div>;
 }
 
-function animate({ from, target, text }: Message, motionEnabled: boolean, lang: Lang) {
+function animate({ from, name, target, text }: Message, motionEnabled: boolean, lang: Lang) {
   const t = clubText(lang);
   const source = document.getElementById('seat' + from);
-  const start = source?.getBoundingClientRect();
-  const end = document.getElementById('seat' + (target ?? from))?.getBoundingClientRect();
-  if (!start || !end || (target === undefined && !reactions.includes(text))) return;
-  let x = start.x + start.width / 2, y = start.y + start.height / 2;
+  const recipient = target === undefined ? source : document.getElementById('seat' + target);
+  const end = recipient?.getBoundingClientRect();
+  if (!end || (target === undefined && !reactions.includes(text))) return;
   let u = end.x + end.width / 2, v = end.y + end.height / 2;
   const at = (a: number, b: number, scale = 1, angle = 0) =>
     `translate(${a}px,${b}px) rotate(${angle}deg) scale(${scale})`;
-  const snow = text === '❄️';
+  const kind = target === undefined ? 'sauce' : throwables.find(item => item.emoji === text)?.kind ?? 'sauce';
+  const snow = kind === 'ice';
+  const affectionate = kind === 'heart' || kind === 'kiss';
   function pop(label: string, frames: string[], duration: number, delay = 0, style = '') {
     const node = document.createElement('span');
-    node.className = 'toss ' + (snow ? 'ice ' : 'sauce ') + style;
+    node.className = `toss ${kind} ${style}`;
+    node.setAttribute('aria-hidden', 'true');
     node.textContent = label;
     (style === 'fountain' ? source?.parentElement : document.body)?.append(node);
     const motion = node.animate({ transform: frames, opacity: style === 'ball' ? [1, 1] : [1, 1, 1, 1, 0] }, { duration, delay });
@@ -111,8 +122,8 @@ function animate({ from, target, text }: Message, motionEnabled: boolean, lang: 
     const felt = source?.parentElement, face = source?.querySelector('.avatar')?.getBoundingClientRect();
     if (!felt || !face) return;
     const rect = felt.getBoundingClientRect();
-    x = face.x + face.width/2 - rect.x - felt.clientLeft;
-    y = face.y + face.height/2 - rect.y - felt.clientTop;
+    const x = face.x + face.width/2 - rect.x - felt.clientLeft;
+    const y = face.y + face.height/2 - rect.y - felt.clientTop;
     if (!motionEnabled) return void pop(text, [at(x,y), at(x,y)], 800, 0, 'fountain');
     for (let i = 0; i < 11; i++) {
       const angle = Math.atan2(felt.clientHeight/2 - y, felt.clientWidth/2 - x) + (i*7%11-5)*.11;
@@ -125,23 +136,46 @@ function animate({ from, target, text }: Message, motionEnabled: boolean, lang: 
     }
   } else if (!motionEnabled) pop(text, [at(u,v), at(u,v)], 800);
   else {
+    const start = source?.getBoundingClientRect();
+    let x = start ? start.x + start.width / 2 : 70;
+    let y = start ? start.y + start.height / 2 : v;
     if (Math.min(y,v) < 48 || Math.max(y,v) > innerHeight - 48) {
       x = 70;
       u = innerWidth - 70;
       y = v = innerHeight * .42;
-      const seatName = (id: number) => document.querySelector('#seat' + id + ' strong')?.textContent ?? '';
-      pop(seatName(from), [at(x,y+48), at(x,y+48)], 1750, 0, 'tag');
-      pop(seatName(target), [at(u,v+48), at(u,v+48)], 1750, 0, 'tag');
+      pop(name, [at(x,y+48), at(x,y+48)], 1750, 0, 'tag');
+      pop(recipient?.querySelector('strong')?.textContent ?? '', [at(u,v+48), at(u,v+48)], 1750, 0, 'tag');
+    } else if (!start) {
+      x = u < innerWidth / 2 ? innerWidth - 70 : 70;
+      pop(name, [at(x,y+48), at(x,y+48)], 1750, 0, 'tag');
     }
     const arc = Array.from({ length: 19 }, (_, i) => {
       const t = i / 18, lift = 4 * t * (1 - t);
       return at(x + (u-x)*t + (x < innerWidth/2 ? 40 : -40)*lift, y + (v-y)*t - Math.min(110, y-35, v-35)*lift,
-        .8 + .65*lift, (u > x ? 1 : -1)*540*t);
+        .8 + .65*lift, affectionate ? 22 * Math.sin(Math.PI * 2 * t) : (u > x ? 1 : -1)*540*t);
     });
-    arc.forEach((point, i) => pop('●', [point, point], 1600 - i*55, i*55, 'trail'));
-    pop(snow ? '' : text, arc, 990, 0, 'ball').then(() => {
-      document.querySelector('#seat' + target + ' strong')?.animate(
-        { transform: ['none', 'translateY(-9px) rotate(-8deg)', 'rotate(5deg)', 'none'] }, 360);
+    const sparkle = kind === 'heart' ? '♥' : '✦';
+    arc.forEach((point, i) => {
+      const particle = affectionate ? (i % 3 === 0 ? sparkle : '·') : '●';
+      pop(particle, [point, point], 1600 - i * 55, i * 55, 'trail');
+    });
+    pop(snow ? '' : text, arc, throwDuration, 0, 'ball').then(() => {
+      const bounce = affectionate
+        ? ['none', 'translateY(-5px) scale(1.16)', 'scale(1.05)', 'none']
+        : ['none', 'translateY(-9px) rotate(-8deg)', 'rotate(5deg)', 'none'];
+      recipient?.querySelector('strong')?.animate({ transform: bounce }, 360);
+      if (affectionate) {
+        pop('', [at(u,v,.35), at(u,v,1.3), at(u,v,2)], 660, 0, 'halo');
+        for (let i = 0; i < 9; i++) {
+          const angle = i * Math.PI * 2 / 9;
+          const dx = Math.cos(angle) * (i % 2 ? 49 : 68);
+          const dy = Math.sin(angle) * 40 - 18;
+          pop(i % 3 === 0 ? text : i % 2 ? '✦' : '♥',
+            [at(u,v,.28), at(u+dx*.6,v+dy*.6,.9,dx/3), at(u+dx,v+dy-23,.5,dx/2)], 740 + (i % 3) * 75, i * 22, 'drop');
+        }
+        pop(kind === 'kiss' ? t('ЧМОК!') : '♥', [at(u,v,.35), at(u,v-27,1.25,-8), at(u,v-56,.95,6)], 950, 0, 'impact');
+        return;
+      }
       for (let i = 0; i < 12; i++) {
         const a = i * Math.PI / 6, radius = i % 2 ? 55 : 87;
         const dx = radius * Math.cos(a), dy = radius * Math.sin(a);
@@ -257,7 +291,7 @@ export default function Club() {
   const [hideGuide, setHideGuide] = useState(() => localStorage.getItem('clubHideGuide') === 'true');
   const [history, setHistory] = useState(false);
   useTableMotion(game?.events, motion);
-  const [aim, setAim] = useState('');
+  const [aim, setAim] = useState<Throwable>();
   const [raise, setRaise] = useState(0);
   const busy = useRef(false), polling = useRef(false);
   const request = useRef(0), followChat = useRef(true);
@@ -347,7 +381,10 @@ export default function Club() {
         incoming.slice(-6).forEach((msg, index) => {
           animate(msg, motion, lang);
           const delay = index * 0.07;
-          if (msg.target !== undefined) audio.play(msg.text === '❄️' ? 'snow' : 'tomato', delay + (motion ? 0.99 : 0));
+          if (msg.target !== undefined) {
+            const cue = throwables.find(item => item.emoji === msg.text)?.cue ?? 'tomato';
+            audio.play(cue, delay + (motion ? throwDuration / 1000 : 0));
+          }
           else if (reactions.includes(msg.text)) audio.play('reaction', delay);
           else if (msg.from !== data.me) audio.play('chat', delay);
         });
@@ -473,7 +510,11 @@ export default function Club() {
   const { me, turn, messages, hand, board, pot, min, max, rabbit } = game;
   const players = game.players.filter(p => !p.spectator);
   const spectators = game.players.filter(p => p.spectator);
-  const toss = (target: number) => { send('throw', { text: aim, target }); setAim(''); };
+  const toss = (target: number) => {
+    if (!aim) return;
+    send('throw', { text: aim.emoji, target });
+    setAim(undefined);
+  };
   const player = (id: number) => game.players.find(p => p.id === id);
   const mine = players.findIndex(p => p.id === me);
   const hero = player(me);
@@ -526,7 +567,7 @@ export default function Club() {
       <section>
         <div className="stakes">{tournament ? t('Турнир') : t('Холдем')} · {game.bigBlind / 2} / {game.bigBlind} <span className="host">{t('Ведущий · ')}{host ? t('ты') : player(game.host)?.name}</span><span>{hand ? (lang === 'ru' ? '№' : '#') + hand : players.length + ' / 6'}</span></div>
         <div className="arena" onPointerDown={() => setPanel(null)}>
-        <div className="felt">
+        <div className="felt" data-aim={aim?.kind}>
           {hand ? <><b key={'pot'+pot} className="pot">{idle
             ? winner ? <><span>♛ {winner.name}</span><em>{winner.amount} ♦</em></> : t('Победителей · ') + game.winners.length
             : t('Банк · ') + pot}</b>
@@ -582,10 +623,11 @@ export default function Club() {
         </div>}
         {spectators.length > 0 && <p title={spectators.map(p => p.name).join(', ')}>{t('Зрители · ')}{spectators.length}</p>}
         <div className="reactions">
-          {aim ? <button className="stopAim" onClick={() => setAim('')}>{aim}{t(' Выбери цель на столе · Отмена ×')}</button> :
+          {aim ? <button className="stopAim" onClick={() => setAim(undefined)}>{aim.emoji}{t(' Выбери цель на столе · Отмена ×')}</button> :
             reactions.map(text => <button key={text} onClick={() => send('say', { text })}>{text}</button>)}
-          {!aim && ['🍅','❄️'].map(emoji => <button key={emoji} aria-label={emoji === '🍅' ? t('Помидор') : t('Снежок')}
-            disabled={players.length < 2} onClick={() => { setPanel(null); setAim(emoji); }}>{emoji}</button>)}
+          {!aim && throwables.filter(item => game.throwables.includes(item.emoji)).map(item =>
+            <button key={item.emoji} aria-label={t(item.label)} title={t(item.label)} data-kind={item.kind}
+              disabled={players.length < 2} onClick={() => { setPanel(null); setAim(item); }}>{item.emoji}</button>)}
         </div>
       </section>
       <aside data-open={panel === 'chat'}>

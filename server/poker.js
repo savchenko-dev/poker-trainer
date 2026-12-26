@@ -3,6 +3,7 @@ import { randomInt, randomBytes } from 'node:crypto';
 const rooms = new Map();
 export const hasTables = () => rooms.size > 0;
 const creations = [];
+const throwables = ['🍅', '❄️', '💖', '💋'];
 const ranks = '23456789TJQKA';
 const stakes = [2, 10, 20, 50, 100];
 const tournamentStakes = [10, 20, 30, 50, 100, 200, 400, 800, 1600, 3200, 6400];
@@ -323,7 +324,7 @@ function view(r, me) {
     seconds: r.turn === -1 || r.deadline == null ? 0 : Math.max(0, Math.ceil((r.deadline - Date.now()) / 1000)),
     board: r.board, rabbit: r.rabbit, canRabbit: canRabbit(r, me), pot: r.players.reduce((sum, p) => sum + p.paid, 0),
     ...(r.turn === me.id ? limits(r, me) : { call: 0, min: 0, max: 0 }),
-    result: r.result, winners: r.winners, messages: r.messages,
+    result: r.result, winners: r.winners, messages: r.messages, throwables,
   };
 }
 
@@ -402,7 +403,7 @@ export function poker(body) {
   if (action === 'poll' || action === 'join') return view(r, p);
   if (action === 'say' || action === 'throw') {
     if (typeof text !== 'string' || !text.trim() || text.length > 200 ||
-        (action === 'throw' && (!['🍅', '❄️'].includes(text) || !r.players.some(other => other.id === target && !other.left)))) {
+        (action === 'throw' && (!throwables.includes(text) || !r.players.some(other => other.id === target && !other.left)))) {
       return fail('Неверное сообщение');
     }
     if (p.lastMessage && Date.now() - p.lastMessage < 500) return fail('Слишком часто');

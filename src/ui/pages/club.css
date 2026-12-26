@@ -122,6 +122,21 @@
 .toss.impact { font: italic 1000 26px/60px 'Trebuchet MS', sans-serif; -webkit-text-stroke: 5px #142225; paint-order: stroke fill; text-shadow: 2px 4px #142225; }
 .toss.ice.ball::after { content: ""; display: block; margin: 11px auto; width: 38px; height: 38px; border-radius: 48% 52% 47% 53%; background: radial-gradient(circle at 35% 25%, white 18%, #d2faff 54%, #71c7ed 85%); box-shadow: 0 0 12px #9aeaff; }
 .toss.tag { font: bold 14px/28px 'Trebuchet MS', sans-serif; background: #09292a; border-radius: 14px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toss.heart { --glow: #ff6baa; color: #ffd1e7; }
+.toss.kiss { --glow: #ff5675; color: #ffdd9b; }
+.toss:is(.heart,.kiss):is(.ball,.trail,.drop) { filter: drop-shadow(0 0 6px var(--glow)); }
+.toss:is(.heart,.kiss).trail { font-size: 15px; }
+.toss:is(.heart,.kiss).halo::before {
+  content: "";
+  display: block;
+  width: 46px;
+  height: 46px;
+  margin: 7px auto;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 13px var(--glow), inset 0 0 8px var(--glow);
+}
+.toss.heart.impact { font-size: 39px; }
 
 .club .room > section, .club .seat, .club .controls { min-width: 0; grid-template-columns: minmax(0,1fr); }
 .club .host { color: #b6d6c9; font-size: 13px; overflow-wrap: anywhere; }
@@ -478,8 +493,11 @@
   from { opacity: 0; transform: scale(.9); }
   to { opacity: 1; transform: scale(1); }
 }
-.club .stopAim { font-size: 14px; color: var(--gold); }
+.club .reactions .stopAim { font-size: 14px; color: var(--gold); }
 .club .reactions button[aria-label] { background: #06282985; border-radius: 50%; }
+.club .reactions button:is([data-kind=heart],[data-kind=kiss]) { background: #762e4a66; }
+.club .reactions button:is([data-kind=heart],[data-kind=kiss]):enabled:hover { background: #a53d6366; }
+.club .felt:is([data-aim=heart],[data-aim=kiss]) .seat:enabled { border-color: #ff91bb; background: #6d3451; }
 .club .settings { padding: 18px 12px; display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
 .club .settings :is(.options,.credit) { flex-wrap: wrap; }
 .club .settings .options > * { flex: auto; }
@@ -663,7 +681,7 @@
   .club[data-large=true] .controls :is(.dockHead,.dockHead button,.reveal,.sizing button) { font-size: 16px; }
   .club[data-large=true] .sizing button { padding-inline: 3px; }
   .club[data-large=true] .sizing input[type=number] { width: clamp(57px,15vw,100px); }
-  .club[data-large=true] .reactions button { font-size: clamp(23px,6.6vw,29px); }
+  .club[data-large=true] .reactions button:not(.stopAim) { font-size: clamp(21px,6.6vw,26px); }
 }
 @container arena (max-height: 330px) {
   .club[data-large=true] .seat :is(strong,.balance) { font-size: 11px; }
