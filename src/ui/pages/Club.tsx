@@ -1134,7 +1134,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
             </div>}
           </div> : hand ? <><b key={'pot'+pot} className="pot">{idle
             ? winner ? <><span>♛ {winner.name}</span><em>{winner.amount} ♦</em></> : t('Победителей · ') + game.winners.length
-            : t('Банк · ') + pot}</b>
+            : <><span>{t('Банк')}</span>{' '}<em>{pot} ♦</em></>}</b>
             <Cards key={hand} cards={board} rabbit={rabbit} />
             {rabbit.length > 0 && <span role="status" className="rabbitResult" data-count={rabbit.length}>
               🐇 {hypothetical ? t('Было бы · ') + hypothetical : t('Докрутка карт')}

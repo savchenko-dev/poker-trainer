@@ -42,18 +42,36 @@
 .club .lobby button { font-size: 18px; min-height: 56px; }
 .club .room { display: grid; grid-template-columns: clamp(280px,23vw,340px) minmax(0,1fr); position: relative; gap: 1.5vw; max-width: 1540px; width: 100%; margin: 0 auto; grid-template-rows: minmax(0,1fr); min-height: 0; }
 .club .felt {
-  position: absolute; inset: 13% 6% 16%;
-  border: min(2cqh,9px) solid #134a43;
-  border-radius: 44% / 50%;
-  box-shadow: 0 0 0 3px #c49958, 0 0 0 12px #112426, 0 18px 30px #001c1eaa, inset 0 0 38px #05302d;
-  background: radial-gradient(#ffffff09 1px, transparent 1px) 0 0/4px 4px, radial-gradient(#278566, #0d5e51);
+  --rim: min(2cqh,9px);
+  position: absolute; inset: 13% 6% 16%; z-index: 0;
+  border: var(--rim) solid #251f17;
+  border-radius: 39% / 49%;
+  background:
+    radial-gradient(ellipse at 50% 33%, #5faa7b66, transparent 58%),
+    repeating-linear-gradient(45deg, #003a252b 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(135deg, #e1fcc519 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 35%, #246b50, #063f31 66%, #02271e);
+  box-shadow: inset 0 0 0 1px #e6b77861, inset 0 0 38px #031b13, 0 1px 0 1px #f4c38d44,
+    0 16px 21px 10px #0008, 0 36px 62px 18px #0009;
   display: grid; place-content: center; justify-items: center; gap: min(1.3cqh,8px);
 }
-.club .felt::before { content: ''; position: absolute; inset: 5%; border: 1px dashed #fff4d84d; border-radius: inherit; pointer-events: none; }
+.club .felt::before {
+  content: ''; position: absolute; inset: 4.5% 3%; border: 1px solid #e1bd724d;
+  border-radius: inherit; box-shadow: inset 0 0 0 3px #00231c3b; pointer-events: none;
+}
+.club .felt::after {
+  content: ''; position: absolute; z-index: -1; inset: calc(var(--rim) * -2.35); border-radius: inherit;
+  pointer-events: none; padding: calc(var(--rim) * 1.4);
+  background: repeating-linear-gradient(7deg,#17080340 0 1px,transparent 1px 4px,#cd8b453d 4px 5px,transparent 5px 8px),
+    linear-gradient(#a46939,#4b2519 52%,#70432a 75%,#2d160e);
+  box-shadow: inset 0 1px #d4975c, inset 0 -3px #150b08, 0 3px 2px #0009;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
 .felt img { width: min(22cqh,130px); }
 .club .seat {
   position: absolute; transform: translate(-50%,-50%); display: grid; justify-items: center;
-  background: #09292a; box-shadow: 0 4px 12px #05272888; padding: clamp(2px,1cqh,6px);
+  border: 1px solid #c9ab746e; background: linear-gradient(#253427,#0b2018);
+  box-shadow: 0 7px 15px #001511ad; padding: clamp(2px,1cqh,6px);
   font-size: clamp(11px,2.7cqh,14px); line-height: 1.2; min-height: 0;
 }
 .club .seat:disabled { cursor: default; }
@@ -62,8 +80,8 @@
 .club .seat[data-active=true] { box-shadow: 0 0 0 3px var(--gold), 0 0 26px #ffda7359; }
 .club .avatar {
   position: absolute; top: 5px; right: calc(100% - 5px); width: 1.65em; height: 1.65em; display: grid; place-items: center;
-  font: normal clamp(11px,2.7cqh,15px)/1 var(--font-ui); border-radius: 50%; background: #153f3d;
-  border: 1px solid #47726b; box-shadow: 0 2px 4px #001c1e66;
+  font: normal clamp(11px,2.7cqh,15px)/1 var(--font-ui); border-radius: 50%; background: #203728;
+  border: 1px solid #c9ab746e; box-shadow: 0 2px 4px #001511ad;
 }
 .club .seat[data-won=true] .avatar { background: var(--gold); border-color: #ffeab0; color: #38220d; }
 .seat strong { display: flex; justify-content: center; width: 100%; font-weight: 650; white-space: pre; }
@@ -182,14 +200,23 @@
 .club .piece, .club .cards i { display: block; position: relative; border-radius: 5px; }
 .club .piece[data-shown=true]::after { content: '✓'; position: absolute; right: 1px; bottom: 1px; font: bold 10px/13px sans-serif; background: #14624d; color: white; border-radius: 50%; width: 13px; }
 .club .pot { display: flex; align-items: baseline; gap: 6px; max-width: min(320px,55cqw); white-space: nowrap; font-weight: 650; }
-.club .pot em { font-style: normal; color: var(--gold); font-variant-numeric: tabular-nums; }
+.club .felt > .pot { padding: 1px clamp(6px,1.3cqw,14px); }
+.club .pot em { font-style: normal; color: var(--gold); font-variant-numeric: tabular-nums; font-weight: 800; }
 .club .pot span { overflow: hidden; text-overflow: ellipsis; }
+.club .felt > .cards .piece { filter: drop-shadow(0 3px 4px #00130caa); }
+.club .felt > img + b {
+  color: var(--gold); font: italic 600 clamp(14px,4cqh,25px)/1.15 Baskerville,Georgia,serif;
+  text-align: center; text-shadow: 0 2px 3px #001b12;
+}
 
 .club .seat { width: min(26cqw,150px); padding-top: 10px; transition: box-shadow .25s, background .25s; }
 .club .seat[data-pos="0"] { width: min(30cqw,172px); }
-.club .seat[data-won=true] { background: #283b28; box-shadow: 0 0 0 2px #ffd566,0 0 16px #ffc3424d; }
+.club:where(:not(.tv)) .seat[data-won=true] { background: #283b28; box-shadow: 0 0 0 2px #ffd566,0 0 16px #ffc3424d; }
 .club .positions { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); display: flex; gap: 3px; }
 .club .positions i { padding: 0 3px; min-width: 23px; border-radius: 14px; background: #fff4d8; color: #132d28; font: 900 11px/19px 'Trebuchet MS', sans-serif; box-shadow: 0 2px 3px #001c1eaa; }
+.club.playing:not(.tv) .positions i:not([data-position]) {
+  color: #583615; background: radial-gradient(circle,#fff6cf 40%,#dbb477 44% 51%,#ffe5a7 54%);
+}
 .club .positions i[data-position="bb"] { background: #ff886d; }
 .club .positions i[data-position="sb"] { background: #87e2cc; }
 .club .seat small:where(:not(:empty)) { font-size: 12px; white-space: nowrap; top: auto; bottom: -14px; right: auto; justify-self: center; }
@@ -242,10 +269,10 @@
 .club .seat[data-lower=true]:has(.wager) .positions { top: auto; bottom: -10px; }
 .club .betInfo {
   display: flex; align-items: baseline; gap: 4px; min-width: 0; border-radius: 12px; padding: 3px 7px;
-  background: #042828de; box-shadow: 0 2px 4px #001c1e55; color: #fffaf0;
+  background: #14251be8; box-shadow: 0 2px 4px #001c1e55; color: #fffaf0;
 }
-.club .wager .betAction { color: #a7efda; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.club .wager[data-kind=allin] .betInfo { background: #853626; }
+.club .wager .betAction { color: #d7edcb; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.club .wager[data-kind=allin] .betInfo { background: #763524; }
 .club .wager[data-kind=allin] .betAction { color: #fff4d8; }
 .club .betChips { height: 16px; }
 .club [data-kind=allin], .club .flight.allin { background: #ff704c; color: #23130e; }
@@ -346,8 +373,9 @@
   padding: 0; height: 100dvh; display: grid; grid-template: minmax(0,1fr) auto / minmax(0,1fr); overflow: hidden;
 }
 .club .controls {
-  align-content: center; min-height: 154px; gap: 6px; padding: 6px 12px max(11px,env(safe-area-inset-bottom)); background: #082526;
-  border-top: 1px solid #86ddbe66; box-shadow: 0 -7px 26px #011b1b70; z-index: 8;
+  align-content: center; min-height: 154px; gap: 6px; padding: 6px 12px max(11px,env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 0%, #2c3829, transparent 85%), #141d16;
+  border-top: 1px solid var(--line); box-shadow: 0 -7px 26px #01130b70; z-index: 8;
 }
 .club .dockHead, .club .sizing, .club .options, .club .formats > div { display: flex; gap: 6px; align-items: center; }
 .club .dockHead { width: min(100%,620px); justify-content: space-between; font-size: 14px; }
@@ -358,6 +386,11 @@
 .club .split { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; color: #94e5c4; }
 .club .turn b { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0; }
 .club .turn { min-width: 0; gap: 6px; max-width: 60%; }
+.club .controls .turn > span {
+  padding-inline: .5em; border-radius: 1em;
+  background: #0c2118; box-shadow: inset 0 0 0 1px var(--line); font-variant-numeric: tabular-nums;
+}
+.club .controls:has(.moves) .turn > b { color: var(--gold); }
 .club .moves > button { min-height: 44px; font-variant-numeric: tabular-nums; }
 .club .moves > button:first-child { flex: .65; color: #ffa58d; background: #fb694414; }
 .club .moves > button:last-of-type:not(.gold) { background: #1b604e; }
@@ -537,7 +570,7 @@
   .club .pot { font-size: 13px; }
   .club .rabbitResult { font-size: 11px; padding: 2px 6px; }
   .club .seat { padding-top: 9px; }
-  .club .felt { border-width: 5px; }
+  .club .felt { --rim: 5px; }
 }
 @container arena (max-height: 265px) {
   .club .felt:has(.wager) { grid-auto-flow: column; align-items: center; gap: 7px; }
@@ -730,13 +763,16 @@
   font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;
 }
 .club.playing header .tvLink:hover { background: #ffffff26; }
-.club.tv {
+.club:is(.tv,.playing) {
   --gold: #f5ce85;
   --line: #e4c79237;
   --ivory: #fff2d6;
   background: radial-gradient(ellipse at 38% 30%, #24352b, transparent 70%), #101611;
-  font-family: 'Avenir Next','Trebuchet MS',sans-serif;
 }
+.club.tv { font-family: 'Avenir Next','Trebuchet MS',sans-serif; }
+.club.playing:not(.tv) .brand { color: var(--gold); }
+.club.playing:not(.tv) .room > .guide { background: #141d16; }
+.club.playing:not(.tv) :is(.seat,.controls button):focus-visible { outline: 2px solid #fff2d6; outline-offset: 3px; }
 .club.playing.tv { grid-template: minmax(0,1fr) auto / minmax(0,1fr); }
 .club.tv .tableScroll { padding-inline: clamp(12px,2.2vw,42px); }
 .club.tv header { position: relative; gap: clamp(6px,1.3vw,20px); }
@@ -769,25 +805,7 @@
 .club.tv .stakes .host { color: #dbd3bc; }
 .club.tv .felt {
   --rim: clamp(5px,1.1cqh,12px);
-  position: absolute; inset: 14% 7% 15%; z-index: 0;
-  border: var(--rim) solid #251f17;
-  border-radius: 39% / 49%;
-  background:
-    radial-gradient(ellipse at 50% 33%, #5faa7b66, transparent 58%),
-    repeating-linear-gradient(45deg, #003a252b 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(135deg, #e1fcc519 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at 50% 35%, #246b50, #063f31 66%, #02271e);
-  box-shadow: inset 0 0 0 1px #e6b77861, inset 0 0 38px #031b13, 0 1px 0 1px #f4c38d44,
-    0 16px 21px 10px #0008, 0 36px 62px 18px #0009;
-}
-.club.tv .felt::before { inset: 4.5% 3%; border: 1px solid #e1bd724d; box-shadow: inset 0 0 0 3px #00231c3b; }
-.club.tv .felt::after {
-  content: ''; position: absolute; z-index: -1; inset: calc(var(--rim) * -2.35); border-radius: inherit;
-  pointer-events: none; padding: calc(var(--rim) * 1.4);
-  background: repeating-linear-gradient(7deg,#17080340 0 1px,transparent 1px 4px,#cd8b453d 4px 5px,transparent 5px 8px),
-    linear-gradient(#a46939,#4b2519 52%,#70432a 75%,#2d160e);
-  box-shadow: inset 0 1px #d4975c, inset 0 -3px #150b08, 0 3px 2px #0009;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  inset: 14% 7% 15%;
 }
 .club.tv .tvCenter {
   --card-width: clamp(26px,min(12cqw,14cqh),152px);
@@ -811,9 +829,12 @@
 .club.tv .tvPot { position: absolute; left: 50%; transform: translateX(-50%); }
 .club.tv .tvPot {
   bottom: calc(100% + clamp(6px,1.7cqh,24px)); display: flex; white-space: nowrap; align-items: center;
-  gap: clamp(6px,1.4cqw,18px); padding: 3px clamp(8px,1.2cqw,17px); border: 1px solid var(--line);
-  border-radius: 40px; background: #08251eea; box-shadow: 0 4px 13px #00151070;
-  color: #e0dfba; font-size: clamp(11px,min(4cqw,2.1cqh),20px); line-height: 1.4;
+  gap: clamp(6px,1.4cqw,18px); padding: 3px clamp(8px,1.2cqw,17px);
+  font-size: clamp(11px,min(4cqw,2.1cqh),20px); line-height: 1.4;
+}
+.club :is(.tvPot,.felt > .pot) {
+  border: 1px solid var(--line); border-radius: 40px; background: #08251eea;
+  box-shadow: 0 4px 13px #00151070; color: #e0dfba;
 }
 .club.tv .tvPot strong { margin-inline-start: .2em; color: var(--gold); font-size: 1.28em; font-variant-numeric: tabular-nums; }
 .club.tv .tvPot .towers { margin: 0 0 2px; }
@@ -1055,8 +1076,7 @@
 .club.tv .seat {
   --pocket: clamp(22px,min(8.7cqw,8.65cqh),81px);
   width: min(26cqw,25cqh,234px); padding: clamp(3px,.85cqh,10px);
-  border: 1px solid #c9ab746e; border-radius: clamp(6px,1.15cqh,14px);
-  background: linear-gradient(#253427,#0b2018); box-shadow: 0 7px 15px #001511ad;
+  border-radius: clamp(6px,1.15cqh,14px);
 }
 .club.tv .seat .positions { top: auto; bottom: calc(100% - 2px); align-items: center; }
 .club.tv .seat .positions i {
@@ -1091,15 +1111,16 @@
 .club.tv .seat .cards { gap: clamp(2px,.55cqw,8px); }
 .club.tv .seat:has(.tvShotClock) > .cards .piece { flex: 0 1 var(--pocket); min-width: 0; }
 .club.tv .seat:has(.tvShotClock) > .cards :is(svg,i) { width: 100%; }
-.club.tv .seat .cards i {
+.club .seat .cards i {
   border: 2px solid #e8d2a3; border-radius: 8%; box-shadow: 0 2px 4px #00130c;
   background: repeating-conic-gradient(#4b2516 0 25%,#8d4a2d 0 50%) center/6px 6px;
 }
-.club.tv .seat .cards i::before {
+.club .seat .cards i::before {
   content: '♠'; position: absolute; inset: 9%; display: grid; place-items: center;
   border: 1px solid #f1d7a981; border-radius: 9%; background: radial-gradient(#4b2516,transparent);
   color: #f1d7a9; font: bold clamp(10px,2.8cqh,25px)/1 Georgia,serif;
 }
+.club.playing:not(.tv) .seat .cards i::before { content: '♠' / ''; font-size: clamp(9px,calc(var(--pocket) * .46),22px); }
 .club.tv .seat .identity { order: -1; }
 .club.tv .seat :is(strong,.balance) {
   justify-content: center; text-align: center; font-size: clamp(10px,min(3.1cqw,2.85cqh),25px);
@@ -1108,7 +1129,7 @@
 .club.tv .tvStack { position: relative; }
 .club.tv .tvStack[data-count] { color: transparent; }
 .club.tv .tvStack[data-count]::after { content: attr(data-count); position: absolute; inset: 0; color: var(--gold); text-align: center; }
-.club.tv .seat[data-active=true], .club.tv .seat[data-won=true] {
+.club.tv .seat:is([data-active=true],[data-won=true]), .club .seat:disabled:is([data-active=true],[data-won=true]) {
   border-color: var(--gold); box-shadow: 0 0 0 1px #efbd65,0 0 26px #e7ae4e80,0 8px 15px #001511b5;
 }
 .club.tv .seat[data-folded=true] .cards { opacity: .46; }
@@ -1116,8 +1137,6 @@
 .club.tv .seat .towers { margin: 0 0 1px; align-self: end; }
 .club.tv .seat .towers[data-wide=true] { --diameter: clamp(8px,min(2.2cqw,3.3cqh),27px); }
 .club.tv .seat small.wager { --push: clamp(2px,2.2cqh,26px); }
-.club.tv .seat .wager .betInfo { background: #14251be8; }
-.club.tv .seat .wager[data-kind=allin] .betInfo { background: #763524; }
 .club.tv .seat .wager .betAction { color: #d7edcb; }
 .club.tv .piece[data-best=true] { outline: 2px solid #ffe6a3; outline-offset: -1px; border-radius: 9%; box-shadow: 0 0 22px #ffca65b3; }
 .club.tv .piece[data-best=false] { filter: brightness(.65) saturate(.72); }
