@@ -746,14 +746,25 @@
 .club.tv .tvLive { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .club.tv .tvLive::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #e8ad57; }
 .club.tv .tvLive[data-online=true]::before { background: #92e4aa; box-shadow: 0 0 12px #61e9a1; }
-.club.tv header :is(.tvMotion,.tvFullscreen) { padding-inline: 8px; border-radius: 7px; }
+.club.tv .tvHeaderActions { display: flex; flex: none; align-items: center; gap: clamp(4px,.8vw,12px); }
+.club.tv header :is(.tvJoinToggle,.tvMotion,.tvFullscreen) { padding-inline: 8px; border-radius: 7px; }
+.club.tv header .tvJoinToggle { color: #ffe0a2; border-color: #e4c79272; background: #bc914421; }
 .club.tv header .tvMotion[aria-pressed=true] { border-color: #e4c79285; color: var(--gold); background: #e4c7921f; }
-.club.tv header .tvFullscreen { display: grid; place-items: center; }
+.club.tv header .tvFullscreen { display: flex; align-items: center; gap: .45em; }
 .club.tv[data-motion=false] :is(button,.seat) { transition: none; }
-.club.tv .tvFullscreenError {
-  position: absolute; right: 0; top: 100%; z-index: 9;
-  padding: 8px 12px; background: #241710; border: 1px solid var(--line); border-radius: 8px;
+.club.tv[data-tv-display='tab'] { position: fixed; inset: 0; z-index: 10; }
+.club.tv .tvBrandSlot { position: relative; display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
+.club.tv .tvBrandSlot .brand { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.club.tv .tvBrandSlot:has(.tvTabNotice) .brand { visibility: hidden; }
+.club.tv .tvTabNotice {
+  position: absolute; inset: 50% 0 auto; transform: translateY(-50%); display: grid; overflow: hidden;
+  max-height: var(--header-control); font-size: clamp(9px,1.18vw,14px); line-height: 1.08; color: #e6ddc8;
 }
+.club.tv .tvTabNotice strong { color: var(--gold); }
+.club.tv[data-tv-idle='true'], .club.tv[data-tv-idle='true'] * { cursor: none; }
+.club.tv[data-tv-idle='true'] :is(.tvHeaderActions,.tvStatus button) { visibility: hidden; opacity: 0; pointer-events: none; }
+.club.tv[data-motion='true'] :is(.tvHeaderActions,.tvStatus button) { transition: opacity .2s ease; }
+.club.tv[data-motion='true'][data-tv-idle='true'] :is(.tvHeaderActions,.tvStatus button) { transition: opacity .2s ease, visibility 0s linear .2s; }
 .club.tv .stakes { color: #f5ce85; font-size: clamp(11px,1.15vw,17px); letter-spacing: .06em; }
 .club.tv .stakes .host { color: #dbd3bc; }
 .club.tv .felt {
@@ -1314,4 +1325,62 @@
   .club.tv .eveningStandings { margin-block: 6px 4px; }
   .club.tv .eveningStandings :is(th,td) { padding-block: 3px; }
   .club.tv .eveningBody .eveningNotes { line-height: 1.2; }
+}
+.club.tv .tvJoinDialog[open] {
+  position: fixed; inset: 0; margin: auto; width: min(940px,calc(100% - 20px)); max-height: calc(100dvh - 20px);
+  color: #fff3d4; border-color: #e6be7478; border-radius: clamp(12px,2.1vw,30px);
+  background: radial-gradient(ellipse at 74% 21%,#254b37 0%,transparent 65%),#0a1e17;
+  box-shadow: 0 22px 74px #000b,inset 0 0 0 4px #f4c88415;
+}
+.club.tv .tvJoinDialog::backdrop { background: #030d0bdb; }
+.club.tv .tvJoinHeading {
+  display: flex; align-items: center; justify-content: space-between; gap: 9px;
+  padding: clamp(8px,1.8dvh,20px) clamp(10px,2.4vw,27px); border-color: #d6ab5f4b;
+  background: linear-gradient(125deg,#61502c5c,#10271e88);
+}
+.club.tv .tvJoinHeading h2 { color: #ffdda0; font: italic 700 clamp(23px,min(5.5vw,6.1dvh),58px)/1 Baskerville,Georgia,serif; }
+.club.tv .tvJoinBody {
+  display: grid; grid-template-columns: minmax(0,1.08fr) minmax(0,1fr); align-items: center;
+  gap: clamp(12px,4vw,50px); padding: clamp(10px,2.5dvh,30px) clamp(10px,3vw,34px);
+}
+.club.tv .tvJoinCode {
+  width: min(100%,67dvh,490px); justify-self: center; border: 1px solid #f5ca7a;
+  border-radius: clamp(7px,1.5vw,17px); overflow: hidden; background: #fff; box-shadow: 0 0 34px #ffcf7950,0 8px 15px #010f0bb9;
+}
+.club.tv .tvJoinCode svg { width: 100%; height: auto; display: block; }
+.club.tv .tvJoinInstructions { min-width: 0; display: grid; gap: clamp(7px,1.25dvh,15px); }
+.club.tv .tvJoinInstructions p { color: #f0dfb8; font-size: clamp(14px,min(2.4vw,3.8dvh),28px); line-height: 1.24; }
+.club.tv .tvJoinInstructions input {
+  width: 100%; min-width: 0; padding: 8px 9px; color: #d4eee5; background: #061910;
+  font: clamp(12px,1.4vw,16px)/1.35 ui-monospace,monospace;
+}
+.club.tv .tvJoinInstructions button { justify-self: start; }
+.club.tv .tvJoinInstructions output { color: #b6eed4; }
+@media (max-width: 780px) {
+  .club.tv header .tvFullscreen span { display: none; }
+}
+@media (max-width: 620px) {
+  .club.tv .tvJoinBody { grid-template-columns: minmax(0,1fr); }
+  .club.tv .tvJoinCode { width: min(100%,47dvh,320px); }
+}
+@media (max-width: 370px) {
+  .club.tv header { flex-wrap: wrap; }
+  .club.tv header .tvHeaderActions button { min-width: 0; padding-inline: 5px; }
+}
+.club.tv:is([data-tv-display='tab'],[data-tv-display='fullscreen']) .tableScroll {
+  padding: 0 max(6px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left));
+}
+.club.tv:is([data-tv-display='tab'],[data-tv-display='fullscreen']) .room { max-width: 1540px; }
+.club.tv:is([data-tv-display='tab'],[data-tv-display='fullscreen']) header {
+  --header-control: clamp(34px,4.9dvh,40px); padding-block: 2px;
+}
+.club.tv:is([data-tv-display='tab'],[data-tv-display='fullscreen']) header button { padding-block: 2px; }
+.club.tv:is([data-tv-display='tab'],[data-tv-display='fullscreen']) .stakes { min-height: 0; height: clamp(18px,3.2dvh,30px); }
+.club.tv:is([data-tv-display='tab'],[data-tv-display='fullscreen']) .tvStatus {
+  min-height: 34px; gap: 3px 12px; padding-block: 2px max(2px,env(safe-area-inset-bottom));
+}
+.club.tv:is([data-tv-display='tab'],[data-tv-display='fullscreen']) .tvStatus :is(button,.turn) { min-height: 30px; }
+.club.tv:is([data-tv-display='tab'],[data-tv-display='fullscreen']) .tvStatus button { padding-block: 2px; }
+@media (max-height: 480px) {
+  .club.tv:is([data-tv-display='tab'],[data-tv-display='fullscreen']) .seat .towers { display: none; }
 }

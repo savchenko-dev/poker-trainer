@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { QRCodeSVG } from 'qrcode.react';
 import { z } from 'zod';
 import { useLang, type Lang } from '../../i18n/LanguageContext';
 import { clubError, clubText } from '../../i18n/club';
@@ -88,32 +90,141 @@ function Cards({ cards, shown = 0, rabbit = [], best, boardSlots = 0 }: {
     <span key={'slot' + i} className="boardSlot" aria-hidden="true" />)}</div>;
 }
 
-function TvFullscreen() {
+type TvDisplay = 'normal' | 'fullscreen' | 'tab';
+
+function useTvPresentation(tv: boolean, ready: boolean, panelOpen: boolean) {
+  const [display, setDisplay] = useState<TvDisplay>(() => tv && document.fullscreenElement ? 'fullscreen' : 'normal');
+  const [idle, setIdle] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [tabNotice, setTabNotice] = useState(false);
+  const hidden = useRef(false);
+  const root = useRef<HTMLElement>(null);
+  const escapeTab = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape' && display === 'tab' && !panelOpen) setDisplay('normal');
+  });
+  useEffect(() => {
+    if (!tv || !ready) return;
+    let timer: number | undefined;
+    const resetTimer = () => {
+      clearTimeout(timer);
+      if (panelOpen) return;
+      timer = window.setTimeout(() => {
+        const focus = document.activeElement;
+        if (focus?.matches(':focus-visible') && root.current?.contains(focus)) return;
+        hidden.current = true;
+        setIdle(true);
+      }, 8000);
+    };
+    const wake = () => {
+      if (hidden.current) {
+        hidden.current = false;
+        setIdle(false);
+      }
+      resetTimer();
+    };
+    const keydown = (event: KeyboardEvent) => {
+      if (hidden.current) flushSync(wake);
+      else wake();
+      escapeTab(event);
+    };
+    const fullscreenChange = () => {
+      setDisplay(document.fullscreenElement ? 'fullscreen' : 'normal');
+      wake();
+    };
+    const activity = ['pointermove', 'pointerdown', 'wheel', 'focusin', 'focusout'];
+    activity.forEach(event => window.addEventListener(event, wake, { passive: true }));
+    window.addEventListener('keydown', keydown, true);
+    document.addEventListener('fullscreenchange', fullscreenChange);
+    document.addEventListener('visibilitychange', wake);
+    resetTimer();
+    return () => {
+      clearTimeout(timer);
+      activity.forEach(event => window.removeEventListener(event, wake));
+      window.removeEventListener('keydown', keydown, true);
+      document.removeEventListener('fullscreenchange', fullscreenChange);
+      document.removeEventListener('visibilitychange', wake);
+    };
+  }, [tv, ready, panelOpen]);
+  useEffect(() => {
+    if (display !== 'tab') return;
+    const timer = window.setTimeout(() => setTabNotice(false), 6500);
+    return () => clearTimeout(timer);
+  }, [display]);
+
+  const toggle = async () => {
+    if (pending) return;
+    if (display === 'tab') {
+      setDisplay('normal');
+      return;
+    }
+    const enterTab = () => {
+      setDisplay('tab');
+      setTabNotice(true);
+    };
+    setPending(true);
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (document.fullscreenEnabled) await document.documentElement.requestFullscreen();
+      else enterTab();
+    } catch {
+      if (!document.fullscreenElement) enterTab();
+    } finally {
+      setPending(false);
+    }
+  };
+  return { root, display, toggle, idle: tv && ready && idle && !panelOpen, tabNotice: display === 'tab' && tabNotice && !idle };
+}
+
+function TvFullscreen({ display, toggle }: { display: TvDisplay; toggle: () => void }) {
   const { lang } = useLang();
   const t = clubText(lang);
-  const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement));
-  const [failed, setFailed] = useState(false);
-  const label = t(fullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран');
-  useEffect(() => {
-    const change = () => setFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', change);
-    return () => document.removeEventListener('fullscreenchange', change);
+  const label = t(display === 'tab' ? 'Выйти из режима показа' : display === 'fullscreen' ? 'Выйти из полноэкранного режима' : 'На весь экран');
+  return <button className="tvFullscreen" type="button" title={label} aria-label={label} onClick={toggle}>
+    <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d={display !== 'normal' ? 'M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5' : 'M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5'} />
+    </svg><span>{display === 'normal' ? label : t('Выйти из показа')}</span>
+  </button>;
+}
+
+function TvJoinDialog({ url, close }: { url: string; close: () => void }) {
+  const { lang } = useLang();
+  const t = clubText(lang);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const [copy, setCopy] = useState<'ready' | 'copied' | 'select'>('ready');
+  useLayoutEffect(() => {
+    const panel = dialog.current;
+    panel?.showModal();
+    return () => panel?.close();
   }, []);
-  if (!document.fullscreenEnabled) return null;
-  return <>
-    {failed && <output className="tvFullscreenError" role="alert">{t('Полноэкранный режим недоступен')}</output>}
-    <button className="tvFullscreen" type="button" title={label} aria-label={label} onClick={async () => {
-      try {
-        if (document.fullscreenElement) await document.exitFullscreen();
-        else await document.documentElement.requestFullscreen();
-        setFailed(false);
-      } catch {
-        setFailed(true);
-      }
-    }}><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d={fullscreen ? 'M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5' : 'M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5'} />
-    </svg></button>
-  </>;
+  return <dialog ref={dialog} className="tvJoinDialog" aria-labelledby="tvJoinTitle" onCancel={event => {
+    event.preventDefault();
+    close();
+  }}>
+    <div className="panelTop tvJoinHeading">
+      <h2 id="tvJoinTitle">{t('Присоединиться к столу')}</h2>
+      <button type="button" className="closeGuide" aria-label={t('Закрыть')} onClick={close} />
+    </div>
+    <div className="panelBody tvJoinBody">
+      <div className="tvJoinCode"><QRCodeSVG value={url} size={512} level="M" marginSize={4}
+        bgColor="#ffffff" fgColor="#091612" title={t('QR-код для входа за стол')} /></div>
+      <div className="tvJoinInstructions">
+        <p>{t('Наведите камеру телефона на QR-код, затем выберите имя.')}</p>
+        <input ref={field} readOnly aria-label={t('Ссылка на стол')} value={url} onFocus={event => event.currentTarget.select()} />
+        <button type="button" className="gold" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            setCopy('copied');
+          } catch {
+            field.current?.focus();
+            field.current?.select();
+            setCopy('select');
+          }
+        }}>{t('Скопировать ссылку')}</button>
+        <output role="status">{copy === 'copied' ? t('Скопировано ✓') : copy === 'select' ? t('Скопируйте выделенную ссылку.') : ''}</output>
+      </div>
+    </div>
+  </dialog>;
 }
 
 function RoundResults({ game }: { game: Game }) {
@@ -494,9 +605,10 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   const t = clubText(lang);
   const { room } = useParams();
   const [mode, setMode] = useState('cash');
-  const [panel, setPanel] = useState<'guide' | 'settings' | 'results' | 'chat' | 'stats' | null>(null);
+  const [panel, setPanel] = useState<'guide' | 'settings' | 'results' | 'chat' | 'stats' | 'join' | null>(null);
   const navigate = useNavigate();
   const [game, setGame] = useState<Game>();
+  const presentation = useTvPresentation(tv, Boolean(game), panel !== null);
   const tvOdds = useRunoutOdds(game, tv);
   const [speech, setSpeech] = useState<Message[]>([]);
   const speechTimers = useRef(new Map<number, number>());
@@ -782,6 +894,8 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   const next = [t('Открыть флоп'), '', '', t('Открыть тёрн'), t('Открыть ривер'), t('Вскрытие')][board.length];
   const positions = [[0], [0,3], [0,2,4], [0,1,3,5], [0,1,2,4,5], [0,1,2,3,4,5]];
   const tvPath = '/play/' + room + '/tv';
+  const release = room && /^([a-f0-9]{12}-)/.exec(room)?.[1];
+  const joinUrl = tv ? new URL('/play/' + encodeURIComponent((release || '') + game.room), location.origin).href : '';
   const copyLink = async (target: 'players' | 'tv') => {
     const url = target === 'tv' ? new URL(tvPath, location.origin).href : location.href;
     try {
@@ -794,15 +908,27 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   };
   const share = <button className="gold" onClick={() => copyLink('players')}>{copied === 'players' ? t('Скопировано ✓') : t('Пригласить +')}</button>;
   const Seat = tv ? 'div' : 'button';
-  return <main className={tv ? 'club playing tv' : 'club playing'} id="main" data-large={large} data-motion={motion} onKeyDown={e => { if (e.key === 'Escape') setPanel(null); }}>
+  return <main ref={tv ? presentation.root : undefined} className={tv ? 'club playing tv' : 'club playing'} id="main"
+    data-large={large} data-motion={motion} data-tv-display={tv ? presentation.display : undefined}
+    data-tv-idle={tv ? presentation.idle : undefined} onKeyDown={e => { if (e.key === 'Escape') setPanel(null); }}>
     <div className="tableScroll">
-      <header>{brand}
+      <header>
         {tv ? <>
+          <div className="tvBrandSlot">{brand}
+            {presentation.tabNotice && <p className="tvTabNotice" role="status">
+              <strong>{t('Показ во вкладке')}</strong> <span>{t('Полный экран — через меню браузера.')}</span>
+            </p>}
+          </div>
           <span className="tvLive" data-online={!offline}><span>{t(offline ? 'Связь потеряна' : 'Прямой эфир')}</span></span>
-          <button className="tvHistoryToggle" aria-expanded={panel === 'chat'} onClick={() => setPanel(panel === 'chat' ? null : 'chat')}>{t('Ходы')}</button>
-          <button type="button" className="tvMotion" aria-pressed={motion} onClick={() => setMotion(active => !active)}>{t('Анимации')}</button>
-          <TvFullscreen />
+          <div className="tvHeaderActions" inert={presentation.idle}>
+            <button type="button" className="tvJoinToggle" title={t('QR-код для входа за стол')} aria-label={t('QR-код для входа за стол')}
+              aria-haspopup="dialog" onClick={() => setPanel('join')}>QR</button>
+            <button className="tvHistoryToggle" aria-expanded={panel === 'chat'} onClick={() => setPanel(panel === 'chat' ? null : 'chat')}>{t('Ходы')}</button>
+            <button type="button" className="tvMotion" aria-pressed={motion} onClick={() => setMotion(active => !active)}>{t('Анимации')}</button>
+            <TvFullscreen display={presentation.display} toggle={presentation.toggle} />
+          </div>
         </> : <>
+        {brand}
         <button className="guideToggle" onClick={toggleGuide} aria-expanded={!hideGuide}>
           {hideGuide ? t('Показать комбинации') : t('Скрыть комбинации')}
         </button>
@@ -927,7 +1053,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       </aside>}
     </div>
     </div>
-    <dialog open={panel !== null && panel !== 'chat' && panel !== 'stats'} aria-label={panelTitle}>
+    <dialog open={panel !== null && panel !== 'chat' && panel !== 'stats' && panel !== 'join'} aria-label={panelTitle}>
       <h2 className="panelTop">{panelTitle}
         <button className="closeGuide" onClick={() => setPanel(null)} aria-label={t('Закрыть')} />
       </h2>
@@ -963,6 +1089,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       </div> : panel === 'results' ? <RoundResults game={game} /> : panel === 'guide' && guideContent}
       </div>
     </dialog>
+    {tv && panel === 'join' && <TvJoinDialog url={joinUrl} close={() => setPanel(null)} />}
     {tv && game.stats && panel === 'stats' && <TvEveningStats stats={game.stats} tournament={tournament} close={() => setPanel(null)} />}
     {tv ? <footer className="tvStatus">
       {notice}
@@ -970,8 +1097,8 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       {turn >= 0 && <div className="turn"><b>{t('Ходит ')}{player(turn)?.name}</b>
         {game.seconds > 0 && <span>{game.seconds}{t(' с')}</span>}</div>}
       {runout ? <strong>{t('Победа хотя бы в одном банке / только делёж')}</strong> : turn === -2 && <strong>{t('Ждём ведущего · ')}{next}</strong>}
-      {idle && game.winners.length > 0 && <button className="won" onClick={() => setPanel('results')}>{t('Итоги ↗')}</button>}
-      {game.stats && <button type="button" className="eveningLink" aria-haspopup="dialog" onClick={() => setPanel('stats')}>
+      {idle && game.winners.length > 0 && <button className="won" inert={presentation.idle} onClick={() => setPanel('results')}>{t('Итоги ↗')}</button>}
+      {game.stats && <button type="button" className="eveningLink" inert={presentation.idle} aria-haspopup="dialog" onClick={() => setPanel('stats')}>
         {t('Статистика')} <span aria-hidden="true">↗</span>
         {game.stats.recordPot && <small>{t('Рекорд')} <b>{game.stats.recordPot.amount.toLocaleString(lang)} ♦</b></small>}
       </button>}
