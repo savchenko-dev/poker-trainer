@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { useLang, type Lang } from '../../i18n/LanguageContext';
 import { clubError, clubText } from '../../i18n/club';
-import { parseCard } from '../../engine/cards';
+import { formatCard, parseCard } from '../../engine/cards';
 import { PlayingCard } from '../components/PlayingCard';
 import { cardLabel, currentHand, HandGuide } from './ClubHands';
 import { actionLabels, actionSchema, ActionHistory, Chips, describe, useTableMotion } from './ClubActions';
@@ -64,13 +64,46 @@ function playTableSounds(audio: ClubAudio, previous: Game, next: Game) {
   if (next.turn === next.me && (previous.turn !== next.turn || dealt)) audio.play('turn', delay);
 }
 
-function Cards({ cards, shown = 0, rabbit = [] }: { cards: string[]; shown?: number; rabbit?: string[] }) {
+function Cards({ cards, shown = 0, rabbit = [], best, boardSlots = 0 }: {
+  cards: string[]; shown?: number; rabbit?: string[]; best?: ReadonlySet<string>; boardSlots?: number;
+}) {
   return <div className="cards">{[...cards, ...rabbit].map((code, i) => {
     const card = parseCard(code);
-    return <span key={i + code} className="piece" data-rabbit={i >= cards.length ? i - cards.length + 1 : undefined} data-shown={Boolean(shown & (1 << i))}>
+    return <span key={i + code} className="piece" data-rabbit={i >= cards.length ? i - cards.length + 1 : undefined}
+      data-shown={Boolean(shown & (1 << i))} data-face-up={Boolean(card)}
+      data-best={card && i < cards.length ? best?.has(formatCard(card)) : undefined}>
       {card ? <PlayingCard card={card} size="sm" /> : <i />}
     </span>;
-  })}</div>;
+  })}{Array.from({ length: Math.max(0, boardSlots - cards.length - rabbit.length) }, (_, i) =>
+    <span key={'slot' + i} className="boardSlot" aria-hidden="true" />)}</div>;
+}
+
+function TvFullscreen() {
+  const { lang } = useLang();
+  const t = clubText(lang);
+  const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement));
+  const [failed, setFailed] = useState(false);
+  const label = t(fullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран');
+  useEffect(() => {
+    const change = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', change);
+    return () => document.removeEventListener('fullscreenchange', change);
+  }, []);
+  if (!document.fullscreenEnabled) return null;
+  return <>
+    {failed && <output className="tvFullscreenError" role="alert">{t('Полноэкранный режим недоступен')}</output>}
+    <button className="tvFullscreen" type="button" title={label} aria-label={label} onClick={async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+        setFailed(false);
+      } catch {
+        setFailed(true);
+      }
+    }}><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d={fullscreen ? 'M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5' : 'M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5'} />
+    </svg></button>
+  </>;
 }
 
 function RoundResults({ game }: { game: Game }) {
@@ -120,7 +153,7 @@ function animate({ from, name, target, text }: Message, motionEnabled: boolean, 
     return motion.finished;
   }
   if (target === undefined) {
-    const felt = source?.parentElement, face = source?.querySelector('.avatar')?.getBoundingClientRect();
+    const felt = source?.parentElement, face = source?.querySelector('.avatar, .identity')?.getBoundingClientRect();
     if (!felt || !face) return;
     const rect = felt.getBoundingClientRect();
     const x = face.x + face.width/2 - rect.x - felt.clientLeft;
@@ -187,7 +220,7 @@ function animate({ from, name, target, text }: Message, motionEnabled: boolean, 
   }
 }
 
-const speechObstacles = '.seat, .seat .cards, .seat .avatar, .seat .towers, .seat .positions, .seat small, .felt > .cards, .felt > .pot, .felt > img, .felt > b, .rabbitResult, .chipPacket, .chipLift';
+const speechObstacles = '.seat, .seat .cards, .seat .avatar, .seat .towers, .seat .positions, .seat small, .felt > .cards, .felt > .pot, .felt > img, .felt > b, .tvCenter, .rabbitResult, .chipPacket, .chipLift';
 
 function positionSpeech(arena: HTMLElement) {
   const bounds = arena.getBoundingClientRect();
@@ -299,7 +332,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   const [large, setLarge] = useState(() => tv || localStorage.getItem('clubLarge') === 'true');
   const [hideGuide, setHideGuide] = useState(() => tv || localStorage.getItem('clubHideGuide') === 'true');
   const [history, setHistory] = useState(false);
-  useTableMotion(game?.events, motion);
+  useTableMotion(game?.events, motion, tv && game ? { hand: game.hand, street: game.board.length, finished: game.turn === -1 } : undefined);
   const [aim, setAim] = useState<Throwable>();
   const [raise, setRaise] = useState(0);
   const busy = useRef(false), polling = useRef(false);
@@ -557,6 +590,8 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   };
   const guideContent = <HandGuide combo={combo} hole={hole} odds={odds?.key === oddsKey ? odds.values : []} />;
   const winner = game.winners.length === 1 ? game.winners[0] : undefined;
+  const tvWinners = tv && idle ? game.winners.map(w => ({ ...w, combo: currentHand(w.cards, board, lang) })) : [];
+  const winningBoard = new Set(tvWinners.flatMap(w => w.combo.best));
   const panelTitle = panel === 'settings' ? t('Настройки стола') : panel === 'results' ? t('Итоги · №') + hand : t('Комбинации');
   const wager = (hero?.bet ?? 0) + game.call;
   const invalidBet = !Number.isSafeInteger(raise) ? t('Только целые') : raise < min ? t('Мин. ') + min : raise > max ? t('Макс. ') + max : '';
@@ -579,8 +614,10 @@ export default function Club({ tv = false }: { tv?: boolean }) {
     <div className="tableScroll">
       <header>{brand}
         {tv ? <>
-          <span>{t('Трансляция стола')}</span>
+          <span className="tvLive" data-online={!offline}><span>{t(offline ? 'Связь потеряна' : 'Прямой эфир')}</span></span>
           <button className="tvHistoryToggle" aria-expanded={panel === 'chat'} onClick={() => setPanel(panel === 'chat' ? null : 'chat')}>{t('Ходы')}</button>
+          <button type="button" className="tvMotion" aria-pressed={motion} onClick={() => setMotion(active => !active)}>{t('Анимации')}</button>
+          <TvFullscreen />
         </> : <>
         <button className="guideToggle" onClick={toggleGuide} aria-expanded={!hideGuide}>
           {hideGuide ? t('Показать комбинации') : t('Скрыть комбинации')}
@@ -606,8 +643,27 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       <section>
         <div className="stakes">{tournament ? t('Турнир') : t('Холдем')} · {game.bigBlind / 2} / {game.bigBlind} <span className="host">{t('Ведущий · ')}{host ? t('ты') : player(game.host)?.name}</span><span>{hand ? (lang === 'ru' ? '№' : '#') + hand : players.length + ' / 6'}</span></div>
         <div className="arena" onPointerDown={() => setPanel(null)}>
-        <div className="felt" data-aim={aim?.kind}>
-          {hand ? <><b key={'pot'+pot} className="pot">{idle
+        <div className="felt" data-aim={aim?.kind} data-showdown={tv ? winningBoard.size > 0 : undefined}>
+          {tv ? <div className="tvCenter">
+            {hand > 0 ? <>
+              <div className="tvPot">
+                <Chips stack={pot} />
+                <b>{t('Банк')} <strong>{idle ? tvWinners.reduce((sum, w) => sum + w.amount, 0) : pot} ♦</strong></b>
+              </div>
+              <Cards key={hand} cards={board} rabbit={rabbit} boardSlots={5} best={winningBoard.size ? winningBoard : undefined} />
+              {rabbit.length > 0 && <span className="rabbitResult" data-count={rabbit.length}>🐇 {t('Докрутка карт')}</span>}
+              {tvWinners.length > 0 && <div className="tvOutcome" role="status">
+                {tvWinners.map(w => <div key={w.id} className="tvResult">
+                  <strong><span aria-hidden="true">♛</span> {w.name}</strong>
+                  <span>{w.combo.title || t('Без вскрытия')}</span>
+                  {tvWinners.length > 1 && <b>+{w.amount} ♦</b>}
+                </div>)}
+              </div>}
+            </> : <div className="tvWaiting">
+              <span aria-hidden="true">♠</span><strong>Tomato Club</strong>
+              <small>{t(players.length < 2 ? 'Ждём друзей' : 'Все в сборе?')}</small>
+            </div>}
+          </div> : hand ? <><b key={'pot'+pot} className="pot">{idle
             ? winner ? <><span>♛ {winner.name}</span><em>{winner.amount} ♦</em></> : t('Победителей · ') + game.winners.length
             : t('Банк · ') + pot}</b>
             <Cards key={hand} cards={board} rabbit={rabbit} />
@@ -621,16 +677,18 @@ export default function Club({ tv = false }: { tv?: boolean }) {
             const suffix = p.name.match(/\d{1,3}$/)?.[0] ?? '';
             const longStack = p.stack >= 10000;
             const payout = game.winners.find(w => w.id === p.id);
+            const tvBest = tvWinners.find(w => w.id === p.id)?.combo.best;
             const message = speech.find(item => item.from === p.id);
             const spectator = !p.stack && (idle || !p.cards.length);
             const badge = p.away ? t('Отошёл') : p.sittingOut && (idle || !p.cards.length) ? t('На паузе') : spectator ? t('Зритель') : !idle && !p.cards.length ? t('Со следующей раздачи') : idle ? '' : p.folded ? t('Пас') :
               lastMove && (lastMove.street === board.length || lastMove.kind === 'allin') ? describe(lastMove, lang) : '';
             return <Seat key={p.id} id={'seat' + p.id} className="seat"
             data-pos={position} data-lower={position === 0 || position === 1 || position === 5}
-            data-speaking={Boolean(message)} title={message?.text} data-won={Boolean(payout)} data-active={turn === p.id} disabled={tv ? undefined : !aim || p.id === me}
+            data-speaking={Boolean(message)} title={message?.text} data-won={Boolean(payout)} data-active={turn === p.id}
+            data-folded={tv ? !idle && p.folded : undefined} disabled={tv ? undefined : !aim || p.id === me}
             onClick={tv ? undefined : () => toss(p.id)}>
-            <Cards key={hand} cards={p.cards} shown={p.id === me ? p.shown : 0} />
-            <b className="avatar">{payout ? '♛' : faces[p.id % 6]}</b>
+            <Cards key={hand} cards={p.cards} shown={p.id === me ? p.shown : 0} best={tvBest?.length ? new Set(tvBest) : undefined} />
+            {!tv && <b className="avatar">{payout ? '♛' : faces[p.id % 6]}</b>}
             <span className="bankroll">
               <Chips stack={p.stack} />
               <span className="identity">

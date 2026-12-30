@@ -150,10 +150,12 @@ function settleChips() {
   });
 }
 
-export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
+export function useTableMotion(events: Action[] | undefined, enabled: boolean,
+  { hand, street, finished }: { hand?: number; street?: number; finished?: boolean } = {}) {
   const { lang } = useLang();
   const last = useRef<number | undefined>(undefined);
-  const piles = useRef(new Map<string, { stack: DOMRect | undefined; bet: DOMRect | undefined }>());
+  const tvRound = useRef<{ hand: number | undefined; street: number | undefined; finished: boolean | undefined }>(undefined);
+  const piles = useRef(new Map<string, { stack: DOMRect | undefined; bet: DOMRect | undefined; amount: number }>());
   useLayoutEffect(() => {
     const resize = () => {
       piles.current.clear();
@@ -165,13 +167,19 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
   useLayoutEffect(() => {
     const previous = last.current;
     last.current = events?.at(-1)?.id ?? (events ? 0 : undefined);
+    const previousRound = tvRound.current;
+    tvRound.current = { hand, street, finished };
     const felt = document.querySelector<HTMLElement>('.club .felt');
     const previousPiles = piles.current;
-    piles.current = new Map(Array.from(felt?.querySelectorAll('.seat') ?? [], seat => [seat.id, {
-      stack: visibleRect(seat.querySelector('.towers > span:first-child i:last-child')),
-      bet: visibleRect(seat.querySelector('.betChips')),
-    }]));
+    piles.current = new Map(Array.from(felt?.querySelectorAll('.seat') ?? [], seat => {
+      const bet = seat.querySelector<HTMLElement>('.betChips');
+      return [seat.id, {
+        stack: visibleRect(seat.querySelector('.towers > span:first-child i:last-child')),
+        bet: visibleRect(bet), amount: Number(bet?.dataset.total ?? 0),
+      }];
+    }));
     if (!felt) return;
+    const tvPot = visibleRect(felt.querySelector('.tvPot'));
     if (!enabled) return settleChips();
     if (!events || previous === undefined) return;
     const table = felt.getBoundingClientRect();
@@ -180,13 +188,25 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
       x: rect.x + rect.width / 2 - table.x - felt.clientLeft,
       y: rect.y + rect.height / 2 - table.y - felt.clientTop,
     });
+    const pot = tvPot ? point(tvPot) : { x: cx, y: cy };
+    const collect = tvPot && previousRound && previousRound.hand === hand &&
+      (previousRound.street !== street || (!previousRound.finished && finished));
+    if (collect) {
+      for (const { bet, amount } of previousPiles.values()) {
+        if (!bet || !amount) continue;
+        const values = splitChips(amount, true);
+        for (let i = 0; i < values.length; i += 7) pushPile(felt, point(bet), pot, values.slice(i, i + 7), i * 14, true);
+      }
+    }
     const at = (a: number, b: number, scale: number) => `translate(${a}px,${b}px) translate(-50%,-50%) scale(${scale})`;
-    const pending = events.filter(e => e.id > previous).slice(-8);
+    const pending = events.filter(e => e.id > previous && (hand === undefined || e.hand === hand)).slice(-8);
+    const payoutDelay = collect ? 820 : 0;
     pending.forEach((event, index) => {
       const source = document.getElementById('seat' + event.from);
       if (!source) return;
       const { x, y } = point(source.getBoundingClientRect());
-      const delay = index * 240;
+      const payout = event.kind === 'win';
+      const delay = index * 240 + (payout ? payoutDelay : 0);
       const badge = document.createElement('span');
       badge.className = 'flight ' + event.kind;
       badge.textContent = describe(event, lang);
@@ -201,12 +221,12 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
       if (!event.amount || event.kind === 'credit') return;
       const current = piles.current.get(source.id);
       const old = previousPiles.get(source.id);
-      const payout = event.kind === 'win';
       const stack = (payout ? current?.stack : old?.stack) ?? current?.stack ?? old?.stack ?? visibleRect(source.querySelector('.balance'));
       const bet = current?.bet ?? old?.bet ?? visibleRect(source.querySelector('.wager'));
       const stackPoint = stack ? point(stack) : { x, y };
       const betPoint = bet ? point(bet) : { x: x + (cx - x) * .32, y: y + (cy - y) * .32 };
-      const origin = payout ? { x: cx, y: cy } : stackPoint;
+      const origin = payout ? pot : stackPoint;
+      const settled = tvPot && !payout && (finished || event.street < (street ?? 0));
       const arrivals = Array.from(source.querySelectorAll('.betChips > span'), column =>
         Array.from(column.querySelectorAll<HTMLElement>('i[data-action="' + event.id + '"]'))
       ).filter(column => column.length);
@@ -218,7 +238,7 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
           const batch = values.slice(i, i + 7);
           const landing = arrivals[column]?.slice(i, i + 7) ?? [];
           const first = visibleRect(landing[0] ?? null);
-          const target = payout ? stackPoint : first ? point(first) : betPoint;
+          const target = payout ? stackPoint : settled ? pot : first ? point(first) : betPoint;
           const start = delay + group++ * 120;
           const duration = pushPile(felt, origin, target, batch, start, payout);
           for (const chip of landing) {
@@ -229,5 +249,5 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean) {
         }
       });
     });
-  }, [events, enabled, lang]);
+  }, [events, enabled, lang, hand, street, finished]);
 }
