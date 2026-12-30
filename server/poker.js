@@ -7,6 +7,7 @@ const throwables = ['🍅', '❄️', '💖', '💋'];
 const ranks = '23456789TJQKA';
 const stakes = [2, 10, 20, 50, 100];
 const tournamentStakes = [10, 20, 30, 50, 100, 200, 400, 800, 1600, 3200, 6400];
+const tournamentLimits = { durationMinutes: { min: 10, max: 480 }, startingStack: { min: 200, max: 1_000_000 } };
 const turnMs = 30_000;
 const runoutStepMs = 2_200;
 const runoutRiverMs = 4_200;
@@ -19,6 +20,38 @@ const ready = (p) => !p.folded && p.stack > 0;
 const seated = p => !p.spectator && !p.left;
 const next = (r, id, eligible) => [...r.players.filter(p => p.id > id), ...r.players.filter(p => p.id <= id)].find(eligible);
 const fail = (error) => ({ error });
+
+function makeTournamentPlan(durationMinutes, startingStack) {
+  const valid = (value, { min, max }) => Number.isSafeInteger(value) && value >= min && value <= max;
+  if (!valid(durationMinutes, tournamentLimits.durationMinutes) || !valid(startingStack, tournamentLimits.startingStack)) return null;
+  const pressure = Math.max(.005, Math.min(.025, .01 * Math.sqrt(60 / durationMinutes)));
+  const first = Math.max(2, 2 * Math.round(startingStack * pressure / 2));
+  const last = 2 * startingStack;
+  let previous = 0;
+  const levels = Array.from({ length: 11 }, (_, i) => {
+    const raw = first * (last / first) ** (i / 10);
+    const unit = Math.max(2, 2 * 10 ** (Math.floor(Math.log10(raw)) - 1));
+    const bigBlind = i === 10 ? last : Math.max(previous + 2, Math.round(raw / unit) * unit);
+    previous = bigBlind;
+    return { afterSeconds: durationMinutes * 6 * i, smallBlind: bigBlind / 2, bigBlind };
+  });
+  return { durationMinutes, startingStack, levels };
+}
+
+function dueLevel(tournament, now) {
+  const elapsed = now - tournament.startedAt;
+  return Math.max(0, tournament.levels.findLastIndex(level => level.afterSeconds * 1000 <= elapsed));
+}
+
+function viewTournament(tournament, champion) {
+  if (tournament.startedAt === null || champion) return { ...tournament, next: null };
+  const now = Date.now();
+  const target = Math.max(tournament.level + 1, dueLevel(tournament, now));
+  const level = tournament.levels[target];
+  return { ...tournament, next: level ? {
+    level: target, seconds: Math.max(0, Math.ceil((tournament.startedAt + level.afterSeconds * 1000 - now) / 1000)),
+  } : null };
+}
 
 function deck() {
   const cards = [...ranks].flatMap(rank => [...'cdhs'].map(suit => rank + suit));
@@ -133,7 +166,7 @@ function seatWaiting(r) {
   for (const p of waiting) {
     p.spectator = false;
     if (p.stack == null) {
-      p.stack = 1000;
+      p.stack = r.tournamentPlan?.startingStack ?? 1000;
       p.buyIn = p.stack;
     }
   }
@@ -250,7 +283,15 @@ function start(r) {
   const tournament = r.mode === 'tournament' && r.hand > 0;
   const players = r.players.filter(p => seated(p) && (tournament || (present(p) && !away(p))) && p.stack > 0 && !p.sittingOut);
   if (players.length < 2) return fail('Нужно минимум два игрока с фишками');
-  if (r.mode === 'tournament') r.bigBlind = tournamentStakes[Math.min(Math.floor(r.hand / 5), tournamentStakes.length - 1)];
+  if (r.tournamentPlan) {
+    const now = Date.now();
+    const plan = r.tournamentPlan;
+    plan.startedAt ??= now;
+    plan.level = Math.max(plan.level, dueLevel(plan, now));
+    r.bigBlind = plan.levels[plan.level].bigBlind;
+  } else if (r.mode === 'tournament') {
+    r.bigBlind = tournamentStakes[Math.min(Math.floor(r.hand / 5), tournamentStakes.length - 1)];
+  }
   r.deck = deck();
   r.board = [];
   r.rabbit = [];
@@ -395,6 +436,7 @@ function view(r, me) {
     seconds: r.turn === -1 || r.deadline == null ? 0 : Math.max(0, Math.ceil((r.deadline - Date.now()) / 1000)),
     board: r.board, rabbit: r.rabbit, canRabbit: Boolean(me && canRabbit(r, me)), pot: r.players.reduce((sum, p) => sum + p.paid, 0),
     ...(r.turn === me?.id ? limits(r, me) : { call: 0, min: 0, max: 0 }),
+    ...(r.tournamentPlan && { tournamentPlan: viewTournament(r.tournamentPlan, r.champion) }),
     ...(!me && { stats: eveningStats(r) }),
     result: r.result, winners: r.winners, messages: r.messages, throwables, canWatch: true,
   };
@@ -435,11 +477,19 @@ function addPlayer(r, token, name) {
 export function poker(body) {
   if (!body || typeof body !== 'object') return fail('Неверный запрос');
   const { action, token, room, name, version, amount, text, target, mask, sittingOut, mode = 'cash' } = body;
+  const { durationMinutes, startingStack } = body;
+  const customTournament = durationMinutes !== undefined || startingStack !== undefined;
+  if (action === 'tournamentPlan') {
+    const plan = customTournament ? makeTournamentPlan(durationMinutes, startingStack) : makeTournamentPlan(60, 1000);
+    return { limits: tournamentLimits, ...(plan ? { plan } : fail('Недопустимые настройки турнира')) };
+  }
   let r = rooms.get(room);
   if (action === 'watch') return r ? view(r) : fail('Стол не найден');
   if (typeof token !== 'string' || !/^[a-f0-9]{32}$/.test(token)) return fail('Неверный токен');
   if (action === 'create') {
     if (!['cash', 'tournament'].includes(mode)) return fail('Неверный режим игры');
+    const plan = mode === 'tournament' && customTournament ? makeTournamentPlan(durationMinutes, startingStack) : null;
+    if (mode === 'tournament' && customTournament && !plan) return fail('Недопустимые настройки турнира');
     const existing = [...rooms.values()].find(table => table.players.some(p => p.token === token && present(p)));
     if (existing) {
       const p = existing.players.find(p => p.token === token && present(p));
@@ -453,6 +503,10 @@ export function poker(body) {
     r = { room: code, players: [], version: 0, hand: 0, seat: -1, dealer: -1, turn: -1,
       host: -1, sb: -1, bb: -1, bigBlind: 10, mode, champion: null, board: [], rabbit: [], result: '', winners: [], messages: [], messageId: 0,
       events: [], eventId: 0, deadline: null, runoutAt: null, seen: Date.now() };
+    if (plan) {
+      r.tournamentPlan = { ...plan, startedAt: null, level: 0 };
+      r.bigBlind = plan.levels[0].bigBlind;
+    }
     r.stats = { hands: 0, recordPot: null, bestHand: null, bestStreak: null };
     const error = addPlayer(r, token, name);
     if (error) return error;

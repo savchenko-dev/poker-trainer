@@ -14,6 +14,16 @@ import { ClubAudio, readClubMute } from './clubAudio';
 import './club.css';
 
 const num = z.number(), str = z.string();
+const tournamentPlan = z.object({
+  durationMinutes: num, startingStack: num,
+  levels: z.object({ afterSeconds: num, smallBlind: num, bigBlind: num }).array().min(2),
+});
+const range = z.object({ min: num, max: num });
+const tournamentPreview = z.object({
+  plan: tournamentPlan.optional(),
+  limits: z.object({ durationMinutes: range, startingStack: range }),
+});
+type TournamentPlan = z.infer<typeof tournamentPlan>;
 const eveningStats = z.object({
   hands: num,
   recordPot: z.object({ amount: num, hand: num }).nullable(),
@@ -34,6 +44,9 @@ const table = z.object({
   canWatch: z.boolean().optional(),
   runout: z.object({ contenders: num.array().array() }).nullish(),
   stats: eveningStats.optional(),
+  tournamentPlan: tournamentPlan.extend({
+    startedAt: num.nullable(), level: num, next: z.object({ level: num, seconds: num }).nullable(),
+  }).optional(),
 });
 type Game = z.infer<typeof table>;
 type Message = Game['messages'][number];
@@ -50,6 +63,7 @@ type Throwable = (typeof throwables)[number];
 const throwDuration = 990;
 const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
 const seatKey = (room: string, name: string) => 'seat:' + room + ':' + name.trim().toLowerCase();
+const pokerUrl = (release?: string) => release ? '/api/poker/' + release : '/api/poker';
 
 function playTableSounds(audio: ClubAudio, previous: Game, next: Game) {
   const dealt = next.hand > previous.hand || next.board.length > previous.board.length ||
@@ -600,12 +614,119 @@ function TvEveningStats({ stats, tournament, close }: {
   </dialog>;
 }
 
+function useTournamentPreview(enabled: boolean) {
+  const [values, setValues] = useState({ durationMinutes: '60', startingStack: '1000' });
+  const [limits, setLimits] = useState<z.infer<typeof tournamentPreview>['limits']>();
+  const [result, setResult] = useState<{ key: string; plan?: TournamentPlan }>();
+  const [attempt, setAttempt] = useState(0);
+  const durationMinutes = Number(values.durationMinutes), startingStack = Number(values.startingStack);
+  const key = `${durationMinutes}/${startingStack}`;
+  const valid = (value: number, bounds?: z.infer<typeof range>) => Number.isSafeInteger(value) && value > 0 &&
+    (!bounds || value >= bounds.min && value <= bounds.max);
+  const usable = valid(durationMinutes, limits?.durationMinutes) && valid(startingStack, limits?.startingStack);
+  const needLimits = !usable && !limits;
+  useEffect(() => {
+    if (!enabled || !usable && !needLimits) return;
+    const request = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const reply = await fetch(pokerUrl(import.meta.env.VITE_TABLE_VERSION), {
+          method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'tournamentPlan', ...(usable && { durationMinutes, startingStack }) }),
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(6000)]),
+        });
+        const preview = tournamentPreview.safeParse(await reply.json());
+        if (request.signal.aborted) return;
+        if (preview.success) setLimits(preview.data.limits);
+        if (usable) setResult({ key, plan: preview.success ? preview.data.plan : undefined });
+      } catch {
+        if (usable && !request.signal.aborted) setResult({ key });
+      }
+    }, needLimits ? 0 : 200);
+    return () => { clearTimeout(timer); request.abort(); };
+  }, [enabled, usable, needLimits, key, durationMinutes, startingStack, attempt]);
+  const current = usable && result?.key === key ? result : undefined;
+  return { values, setValues, limits, usable, plan: current?.plan, failed: Boolean(current && !current.plan), retry: () => {
+    setResult(undefined);
+    setAttempt(n => n + 1);
+  } };
+}
+
+function blindClock(seconds: number, withHours = seconds >= 3600) {
+  const time = new Date(seconds * 1000).toISOString();
+  return time.slice(withHours ? 11 : 14, 19);
+}
+
+function TournamentSetup({ preview, open }: { preview: ReturnType<typeof useTournamentPreview>; open: () => void }) {
+  const { lang } = useLang();
+  const t = clubText(lang);
+  const { values, setValues, limits, plan, usable, failed, retry } = preview;
+  const number = new Intl.NumberFormat(lang);
+  return <section className="tournamentSetup" aria-label={t('Настройки турнира')}>
+    <div className="tournamentInputs">
+      <label>{t('Длительность, мин')}<input type="number" inputMode="numeric" step="1" required
+        min={limits?.durationMinutes.min} max={limits?.durationMinutes.max} value={values.durationMinutes}
+        onChange={e => setValues({ ...values, durationMinutes: e.target.value })} />
+        {limits && <span className="tournamentLimit">{limits.durationMinutes.min}–{limits.durationMinutes.max}</span>}</label>
+      <label>{t('Стартовый стек')}<input type="number" inputMode="numeric" step="1" required
+        min={limits?.startingStack.min} max={limits?.startingStack.max} value={values.startingStack}
+        onChange={e => setValues({ ...values, startingStack: e.target.value })} />
+        {limits && <span className="tournamentLimit">{number.format(limits.startingStack.min)}–{number.format(limits.startingStack.max)}</span>}</label>
+    </div>
+    <p>{t('Длительность ориентировочная. Блайнды меняются между раздачами.')}</p>
+    {plan ? <>
+      <div className="tournamentPreview" aria-label={t('Предпросмотр блайндов')}>
+        {plan.levels.filter((_, i) => i === 0 || i === 1 || i === plan.levels.length - 1).map(level =>
+          <div key={level.afterSeconds}><span>{blindClock(level.afterSeconds, plan.durationMinutes >= 60)}</span>
+            <b>{number.format(level.smallBlind)} / {number.format(level.bigBlind)}</b></div>)}
+      </div>
+      <button type="button" className="tournamentScheduleLink" aria-haspopup="dialog" onClick={open}>{t('Все уровни ↗')}</button>
+    </> : <p className="tournamentPreviewStatus" role="status">{t(!usable ? 'Проверьте значения в полях.' : failed ? 'Не удалось рассчитать уровни.' : 'Рассчитываем уровни…')}
+      {failed && <button type="button" onClick={retry}>{t('Повторить')}</button>}</p>}
+  </section>;
+}
+
+function TournamentSchedule({ plan, current, upcoming, close }: {
+  plan: TournamentPlan; current?: number; upcoming?: number; close: () => void;
+}) {
+  const { lang } = useLang();
+  const t = clubText(lang);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const number = new Intl.NumberFormat(lang);
+  useLayoutEffect(() => {
+    const panel = dialog.current;
+    panel?.showModal();
+    return () => panel?.close();
+  }, []);
+  return <dialog ref={dialog} className="tournamentSchedule" aria-labelledby="tournamentScheduleTitle" onCancel={event => {
+    event.preventDefault();
+    close();
+  }}>
+    <div className="panelTop tournamentScheduleHead">
+      <div><h2 id="tournamentScheduleTitle">{t('Расписание блайндов')}</h2>
+        <p>{number.format(plan.durationMinutes)} {t('мин · ориентир')} · {number.format(plan.startingStack)} ♦</p></div>
+      <button type="button" className="closeGuide" aria-label={t('Закрыть')} onClick={close} />
+    </div>
+    <div className="panelBody tournamentScheduleBody">
+      <p>{t('Отсчёт начинается с первой раздачи. После последнего повышения турнир продолжается на этом уровне.')}</p>
+      <table>
+        <thead><tr><th scope="col">{t('Уровень')}</th><th scope="col">{t('От начала')}</th><th scope="col">{t('Блайнды')}</th></tr></thead>
+        <tbody>{plan.levels.map((level, i) => <tr key={level.afterSeconds} aria-current={i === current ? 'step' : undefined} data-upcoming={i === upcoming}>
+          <th scope="row">{i + 1}</th><td>{blindClock(level.afterSeconds, plan.durationMinutes >= 60)}</td><td>{number.format(level.smallBlind)} / {number.format(level.bigBlind)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+  </dialog>;
+}
+
 export default function Club({ tv = false }: { tv?: boolean }) {
   const { lang } = useLang();
   const t = clubText(lang);
   const { room } = useParams();
   const [mode, setMode] = useState('cash');
-  const [panel, setPanel] = useState<'guide' | 'settings' | 'results' | 'chat' | 'stats' | 'join' | null>(null);
+  const [panel, setPanel] = useState<'guide' | 'settings' | 'results' | 'chat' | 'stats' | 'join' | 'schedule' | null>(null);
+  const tournamentLobby = !tv && !room && mode === 'tournament';
+  const preview = useTournamentPreview(tournamentLobby);
   const navigate = useNavigate();
   const [game, setGame] = useState<Game>();
   const presentation = useTvPresentation(tv, Boolean(game), panel !== null);
@@ -619,6 +740,12 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   const input = useRef(0), acknowledgedInput = useRef(0);
   const pendingSeat = useRef<{ key: string; token: string } | undefined>(undefined);
   const [error, setError] = useState('');
+  const [restoredRoom, setRestoredRoom] = useState<string>();
+  useEffect(() => {
+    if (!restoredRoom) return;
+    const timer = setTimeout(() => setRestoredRoom(undefined), 12_000);
+    return () => clearTimeout(timer);
+  }, [restoredRoom]);
   const [offline, setOffline] = useState(false);
   const [copied, setCopied] = useState<'players' | 'tv'>();
   const [draft, setDraft] = useState('');
@@ -679,7 +806,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       const visible = document.visibilityState === 'visible';
       const body = tv ? { action: 'watch', room: code } :
         { action, room: code, token: seatToken, version, tab, visible, activity: activity > acknowledgedInput.current, ...extra };
-      const res = await fetch(release ? '/api/poker/' + release : '/api/poker', { method: 'POST', signal: AbortSignal.timeout(6000),
+      const res = await fetch(pokerUrl(release), { method: 'POST', signal: AbortSignal.timeout(6000),
         credentials: tv ? 'omit' : 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = response.parse(await res.json());
       if (id !== request.current) return;
@@ -701,6 +828,12 @@ export default function Club({ tv = false }: { tv?: boolean }) {
         return;
       }
       if (action === 'create' || action === 'join') {
+        if (action === 'create') {
+          const differentMode = 'mode' in extra && data.mode !== undefined && extra.mode !== data.mode;
+          const differentPlan = 'durationMinutes' in extra && 'startingStack' in extra &&
+            (data.tournamentPlan?.durationMinutes !== extra.durationMinutes || data.tournamentPlan?.startingStack !== extra.startingStack);
+          setRestoredRoom(differentMode || differentPlan ? data.room : undefined);
+        }
         const link = release ? release + '-' + data.room : data.room;
         const player = data.players.find(p => p.id === data.me);
         if (player) {
@@ -830,8 +963,9 @@ export default function Club({ tv = false }: { tv?: boolean }) {
     if (box && followChat.current) box.scrollTop = box.scrollHeight;
   }, [latest, history, panel]);
 
-  const notice = <output role="alert">{offline ? t('Нет связи со столом. Попробуйте ещё раз.') :
-    tvUnsupported ? t('Для стола этой версии нет трансляции.') : clubError(lang, error)}</output>;
+  const restored = Boolean(restoredRoom && game?.room === restoredRoom && !error && !offline);
+  const notice = <output role={restored ? 'status' : 'alert'} data-restored={restored}>{offline ? t('Нет связи со столом. Попробуйте ещё раз.') :
+    tvUnsupported ? t('Для стола этой версии нет трансляции.') : restored ? t('Восстановлен ранее созданный стол с прежними настройками.') : clubError(lang, error)}</output>;
   const brand = <b className="brand">♠ Tomato Club</b>;
   if (tv && !game) return <main className="club tv" id="main">
     <header>{brand}<span>{t('Трансляция стола')}</span></header>
@@ -839,9 +973,14 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   </main>;
   if (!game) return <main className="club" id="main">
     <header>{brand}<Link to="/">{t('Тренажёр ↗')}</Link></header>
-    <section className="lobby">
+    <section className="lobby" data-tournament={tournamentLobby}>
       <img src="/tomato.svg" alt="" />
-      <form onSubmit={e => { e.preventDefault(); send(room ? 'join' : 'create', { name, mode }); }}>
+      <form onSubmit={e => {
+        e.preventDefault();
+        if (tournamentLobby) {
+          if (preview.plan) send('create', { name, mode, durationMinutes: preview.plan.durationMinutes, startingStack: preview.plan.startingStack });
+        } else send(room ? 'join' : 'create', { name, mode });
+      }}>
         <small>{t('Техасский холдем · 2–6 игроков')}</small>
         <h1>{t('Покер')}<br/><em>{t('с друзьями')}</em></h1>
         <p>{room ? t('Тебя зовут за стол! Выбери имя для игры.') : t('Создай стол и отправь друзьям ссылку. На кону только фишки и репутация.')}</p>
@@ -849,16 +988,18 @@ export default function Club({ tv = false }: { tv?: boolean }) {
           <div><button type="button" aria-pressed={mode === 'cash'} onClick={() => setMode('cash')}>{t('Домашняя')}</button>
             <button type="button" aria-pressed={mode === 'tournament'} onClick={() => setMode('tournament')}>{t('Турнир')}</button></div>
           <p>{mode === 'cash' ? t('Ведущий выбирает блайнды и пополняет пустые стеки. Можно взять паузу.') :
-            t('До последнего игрока. Блайнды растут каждые 5 раздач. Без докупок и позднего входа. После финального олл-ина карты откроются сами.')}</p>
+            t('До последнего игрока. Без докупок и позднего входа.')}</p>
         </div>}
+        {tournamentLobby && <TournamentSetup preview={preview} open={() => setPanel('schedule')} />}
         {room && /^([a-f0-9]{12})-/.exec(room)?.[1] === import.meta.env.VITE_TABLE_VERSION &&
           <p>{t('После 5 минут бездействия тебя отключат. В домашней игре любой, у кого есть ссылка, сможет вернуться по твоему имени с твоим стеком.')}</p>}
         <label>{t('Твоё имя')}<input required maxLength={24} placeholder={t('Например, Дон Помидор')} value={name} onChange={e => setName(e.target.value)} /></label>
-        <button className="gold" disabled={!name.trim()}>{room ? t('Сесть за стол') : t('Создать стол')} →</button>
+        <button className="gold" disabled={!name.trim() || tournamentLobby && !preview.plan}>{room ? t('Сесть за стол') : t('Создать стол')} →</button>
         {notice}
         {room && <a href="/play">{t('Создать свой стол')}</a>}
       </form>
     </section>
+    {tournamentLobby && preview.plan && panel === 'schedule' && <TournamentSchedule plan={preview.plan} close={() => setPanel(null)} />}
   </main>;
 
   const { me, turn, messages, hand, board, pot, min, max, rabbit, runout } = game;
@@ -879,6 +1020,14 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   const idle = turn === -1;
   const busted = players.filter(p => p.stack === 0);
   const tournament = game.mode === 'tournament';
+  const plan = game.tournamentPlan;
+  const upcoming = plan?.next;
+  const nextStakes = upcoming && plan?.levels[upcoming.level];
+  const blindNumber = new Intl.NumberFormat(lang);
+  const blinds = `${blindNumber.format(game.bigBlind / 2)} / ${blindNumber.format(game.bigBlind)}`;
+  const nextBlind = !plan || game.champion ? '' : upcoming ?
+    (upcoming.seconds ? `${t('Далее')} ${blindClock(upcoming.seconds)}` : t('Со следующей раздачи')) :
+    plan.startedAt === null ? t('До первой раздачи') : t('Последний уровень');
   const canDeal = players.filter(p => p.stack && !p.sittingOut && (tournament || !p.away)).length >= 2;
   const toggleGuide = () => {
     localStorage.setItem('clubHideGuide', String(!hideGuide));
@@ -951,7 +1100,24 @@ export default function Club({ tv = false }: { tv?: boolean }) {
     <div className="room" data-motion={motion} data-compact={hideGuide}>
       {!hideGuide && guideContent}
       <section>
-        <div className="stakes">{tournament ? t('Турнир') : t('Холдем')} · {game.bigBlind / 2} / {game.bigBlind} <span className="host">{t('Ведущий · ')}{host ? t('ты') : player(game.host)?.name}</span><span>{hand ? (lang === 'ru' ? '№' : '#') + hand : players.length + ' / 6'}</span></div>
+        <div className="stakes" data-timed={Boolean(plan)}>
+          {plan ? <>
+            <div className="tournamentTicker" data-idle={tv && presentation.idle}>
+              <span><span className="tournamentFullLevel">{t('Уровень ')}</span><span className="tournamentShortLevel">{t('Ур. ')}</span>
+                {plan.level + 1} · {blinds}</span>
+              <span className="tournamentOpenIcon" aria-hidden="true">↗</span>
+              <button type="button" inert={tv && presentation.idle} aria-haspopup="dialog"
+                aria-label={`${t('Расписание блайндов')}. ${t('Уровень ')}${plan.level + 1} · ${blinds}`} onClick={() => setPanel('schedule')} />
+            </div>
+            {nextBlind && <span className="tournamentNext" data-due={upcoming?.seconds === 0}>
+              <span className="tournamentFullNext">{nextBlind}</span>
+              <span className="tournamentShortNext">{upcoming?.seconds === 0 ? t('Со след. раздачи') : nextBlind}</span>
+              {nextStakes && <span className="tournamentNextBlinds"> · {blindNumber.format(nextStakes.smallBlind)} / {blindNumber.format(nextStakes.bigBlind)}</span>}
+            </span>}
+          </> : <>{tournament ? t('Турнир') : t('Холдем')} · {game.bigBlind / 2} / {game.bigBlind}</>}
+          <span className="host">{t('Ведущий · ')}{host ? t('ты') : player(game.host)?.name}</span>
+          <span>{hand ? (lang === 'ru' ? '№' : '#') + hand : players.length + ' / 6'}</span>
+        </div>
         <div className="arena" onPointerDown={() => setPanel(null)}>
         {tv && runout ? <TvRunout game={game} odds={tvOdds} /> : <div className="felt" data-aim={aim?.kind}>
           {tv ? <div className="tvCenter" data-result={tvWinners.length > 0}>
@@ -1053,7 +1219,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       </aside>}
     </div>
     </div>
-    <dialog open={panel !== null && panel !== 'chat' && panel !== 'stats' && panel !== 'join'} aria-label={panelTitle}>
+    <dialog open={panel === 'settings' || panel === 'results' || panel === 'guide'} aria-label={panelTitle}>
       <h2 className="panelTop">{panelTitle}
         <button className="closeGuide" onClick={() => setPanel(null)} aria-label={t('Закрыть')} />
       </h2>
@@ -1061,7 +1227,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       {panel === 'settings' ? <div className="settings">
         <div className="host">{t('Ведущий · ')}{host ? t('Вы') : player(game.host)?.name}</div>
         {game.canWatch && <button onClick={() => copyLink('tv')}>{copied === 'tv' ? t('Скопировано ✓') : t('Скопировать ссылку для ТВ')}</button>}
-        {tournament && <div className="host">{t('Уровень ')}{Math.min(11, Math.floor(Math.max(0, hand - 1) / 5) + 1)} · {players.filter(p => p.stack || (!idle && !p.folded)).length}{t(' в игре · Без докупок')}</div>}
+        {tournament && <div className="host">{t('Уровень ')}{plan ? plan.level + 1 : Math.min(11, Math.floor(Math.max(0, hand - 1) / 5) + 1)} · {players.filter(p => p.stack || (!idle && !p.folded)).length}{t(' в игре · Без докупок')}</div>}
         {game.mode === 'cash' && <div className="options">
           {idle && host && <select aria-label={t('Блайнды')} value={game.bigBlind} onChange={e => send('stakes', { amount: Number(e.target.value) })}>
             {[2,10,20,50,100].map(bb => <option key={bb} value={bb}>{t('Блайнды ')}{bb/2} / {bb}</option>)}
@@ -1089,6 +1255,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       </div> : panel === 'results' ? <RoundResults game={game} /> : panel === 'guide' && guideContent}
       </div>
     </dialog>
+    {plan && panel === 'schedule' && <TournamentSchedule plan={plan} current={plan.level} upcoming={upcoming?.level} close={() => setPanel(null)} />}
     {tv && panel === 'join' && <TvJoinDialog url={joinUrl} close={() => setPanel(null)} />}
     {tv && game.stats && panel === 'stats' && <TvEveningStats stats={game.stats} tournament={tournament} close={() => setPanel(null)} />}
     {tv ? <footer className="tvStatus">
