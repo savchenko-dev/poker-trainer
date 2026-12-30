@@ -475,10 +475,10 @@
   overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; color: inherit;
 }
 .club .speechBubble::after { content: ''; position: absolute; background: var(--ivory); width: 12px; height: 8px; }
-.club .speechBubble[data-tail=top]::after { bottom: 100%; left: var(--tail-offset); translate: -50% 1px; clip-path: polygon(50% 0,100% 100%,0 100%); }
-.club .speechBubble[data-tail=bottom]::after { top: 100%; left: var(--tail-offset); translate: -50% -1px; clip-path: polygon(0 0,100% 0,50% 100%); }
-.club .speechBubble[data-tail=left]::after { right: 100%; top: var(--tail-offset); translate: 1px -50%; width: 8px; height: 12px; clip-path: polygon(0 50%,100% 0,100% 100%); }
-.club .speechBubble[data-tail=right]::after { left: 100%; top: var(--tail-offset); translate: -1px -50%; width: 8px; height: 12px; clip-path: polygon(0 0,100% 50%,0 100%); }
+.club .speechBubble[data-tail=top]::after { bottom: 100%; left: var(--tail-offset); translate: -50% 2px; transform: skewX(var(--tail-skew)); transform-origin: bottom; clip-path: polygon(50% 0,100% 100%,0 100%); }
+.club .speechBubble[data-tail=bottom]::after { top: 100%; left: var(--tail-offset); translate: -50% -2px; transform: skewX(var(--tail-skew)); transform-origin: top; clip-path: polygon(0 0,100% 0,50% 100%); }
+.club .speechBubble[data-tail=left]::after { right: 100%; top: var(--tail-offset); translate: 2px -50%; transform: skewY(var(--tail-skew)); transform-origin: right; width: 8px; height: 12px; clip-path: polygon(0 50%,100% 0,100% 100%); }
+.club .speechBubble[data-tail=right]::after { left: 100%; top: var(--tail-offset); translate: -2px -50%; transform: skewY(var(--tail-skew)); transform-origin: left; width: 8px; height: 12px; clip-path: polygon(0 0,100% 50%,0 100%); }
 @container arena (max-height: 335px) { .club .speechBubble .speechText { -webkit-line-clamp: 3; } }
 @container arena (max-height: 220px) { .club .speechBubble .speechText { -webkit-line-clamp: 2; } }
 .club .speechBubble[data-size=compact] { max-width: min(25cqw,150px); }
@@ -723,4 +723,25 @@
   .club .formats p { min-height: 0; margin-top: 2px; }
   .club .lobby label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
   .club .lobby label input { margin-top: 0; }
+}
+.club.playing header .tvLink {
+  display: grid; place-items: center; flex: none; min-height: var(--header-control); padding: 0 7px;
+  background: #ffffff0c; border: 1px solid var(--line); border-radius: 12px;
+  font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;
+}
+.club.playing header .tvLink:hover { background: #ffffff26; }
+.club.playing.tv { grid-template: minmax(0,1fr) auto / minmax(0,1fr); }
+.club.tv header > span { color: #c4d9d3; font-size: clamp(12px,2.2vw,16px); }
+.club.tv .tvLoading { display: grid; min-height: 50dvh; place-items: center; text-align: center; }
+.club.tv .seat { border: 1px solid var(--line); border-radius: 12px; }
+.club.tv .tvStatus {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 18px;
+  min-height: 43px; padding: 4px 10px max(4px,env(safe-area-inset-bottom)); text-align: center;
+}
+.club.tv .tvStatus .turn { max-width: 100%; }
+.club.tv .tvStatus button { padding: 5px 12px; }
+@media (min-width: 961px) and (min-height: 481px) {
+  .club.tv .room[data-compact=true] { grid-template-columns: minmax(0,1fr) clamp(220px,20vw,310px); }
+  .club.tv aside.tvActions { display: flex; position: static; width: auto; }
+  .club.tv .tvHistoryToggle { display: none; }
 }

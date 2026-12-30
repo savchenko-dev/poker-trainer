@@ -32,12 +32,10 @@ function PageTitle() {
   return null;
 }
 
-export function App() {
+function TrainerRoutes() {
   const { t } = useLang();
   useEffect(startSync, []);
   return (
-    <BrowserRouter>
-      <PageTitle />
       <SettingsProvider>
         <StatsProvider>
           <HandsProvider>
@@ -66,6 +64,17 @@ export function App() {
           </HandsProvider>
         </StatsProvider>
       </SettingsProvider>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <PageTitle />
+      <Routes>
+        <Route path="/play/:room/tv" element={<ErrorBoundary><Suspense fallback="♠"><Club tv /></Suspense></ErrorBoundary>} />
+        <Route path="*" element={<TrainerRoutes />} />
+      </Routes>
     </BrowserRouter>
   );
 }

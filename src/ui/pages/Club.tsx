@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { useLang, type Lang } from '../../i18n/LanguageContext';
@@ -12,7 +12,7 @@ import './club.css';
 
 const num = z.number(), str = z.string();
 const table = z.object({
-  room: str, me: num, version: num, hand: num, dealer: num, turn: num, seconds: num,
+  room: str, me: num.nullable(), version: num, hand: num, dealer: num, turn: num, seconds: num,
   rabbit: str.array().default([]), canRabbit: z.boolean().default(false),
   winners: z.object({ id: num, name: str, amount: num, cards: str.array() }).array(),
   mode: z.enum(['cash', 'tournament']).optional(), champion: str.nullish(), bigBlind: num.default(10),
@@ -21,6 +21,7 @@ const table = z.object({
   players: z.object({ id: num, name: str, stack: num, bet: num, sittingOut: z.boolean().default(false), spectator: z.boolean().default(false), away: z.boolean().default(false), shown: num, folded: z.boolean(), cards: str.array() }).array(),
   messages: z.object({ id: num, from: num, name: str, text: str, target: num.optional() }).array(),
   throwables: str.array().default(['🍅', '❄️']),
+  canWatch: z.boolean().optional(),
 });
 type Game = z.infer<typeof table>;
 type Message = Game['messages'][number];
@@ -253,9 +254,16 @@ function positionSpeech(arena: HTMLElement) {
     bubble.style.top = `${best.top - rect.top - seat.clientTop}px`;
     const dx = centerX - (best.left + best.width / 2), dy = centerY - (best.top + best.height / 2);
     const vertical = Math.abs(dy) / best.height > Math.abs(dx) / best.width;
-    bubble.dataset.tail = vertical ? (dy > 0 ? 'bottom' : 'top') : (dx > 0 ? 'right' : 'left');
+    const direction = Math.sign(vertical ? dy : dx);
+    bubble.dataset.tail = vertical ? (direction > 0 ? 'bottom' : 'top') : (direction > 0 ? 'right' : 'left');
     const offset = vertical ? centerX - best.left : centerY - best.top;
-    bubble.style.setProperty('--tail-offset', `${Math.max(8, Math.min(offset, (vertical ? best.width : best.height) - 8))}px`);
+    const edge = vertical ? best.width : best.height;
+    const inset = Math.min(18, edge / 2);
+    const base = Math.max(inset, Math.min(offset, edge - inset));
+    const distance = vertical ? Math.abs(dy) - best.height / 2 : Math.abs(dx) - best.width / 2;
+    const skew = Math.atan2(offset - base, distance);
+    bubble.style.setProperty('--tail-offset', `${base}px`);
+    bubble.style.setProperty('--tail-skew', `${direction * Math.max(-0.75, Math.min(skew, 0.75))}rad`);
     bubble.style.visibility = 'visible';
     bubble.dataset.placed = 'true';
     obstacles.push(best);
@@ -264,7 +272,7 @@ function positionSpeech(arena: HTMLElement) {
   return placed;
 }
 
-export default function Club() {
+export default function Club({ tv = false }: { tv?: boolean }) {
   const { lang } = useLang();
   const t = clubText(lang);
   const { room } = useParams();
@@ -274,21 +282,22 @@ export default function Club() {
   const [game, setGame] = useState<Game>();
   const [speech, setSpeech] = useState<Message[]>([]);
   const speechTimers = useRef(new Map<number, number>());
-  const [initialName] = useState(() => localStorage.getItem('clubName') ?? '');
+  const [initialName] = useState(() => tv ? '' : localStorage.getItem('clubName') ?? '');
   const [name, setName] = useState(initialName);
-  const [token, setToken] = useState(newToken);
-  const [tab] = useState(newToken);
+  const [token, setToken] = useState(() => tv ? '' : newToken());
+  const [tab] = useState(() => tv ? '' : newToken());
   const input = useRef(0), acknowledgedInput = useRef(0);
   const pendingSeat = useRef<{ key: string; token: string } | undefined>(undefined);
   const [error, setError] = useState('');
-  const [offline, setOffline] = useState(false), [copied, setCopied] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [copied, setCopied] = useState<'players' | 'tv'>();
   const [draft, setDraft] = useState('');
   const [motion, setMotion] = useState(true);
-  const [muted, setMuted] = useState(readClubMute);
+  const [muted, setMuted] = useState(() => tv || readClubMute());
   const [audio] = useState(() => new ClubAudio(muted));
   useEffect(() => () => audio.close(), [audio]);
-  const [large, setLarge] = useState(() => localStorage.getItem('clubLarge') === 'true');
-  const [hideGuide, setHideGuide] = useState(() => localStorage.getItem('clubHideGuide') === 'true');
+  const [large, setLarge] = useState(() => tv || localStorage.getItem('clubLarge') === 'true');
+  const [hideGuide, setHideGuide] = useState(() => tv || localStorage.getItem('clubHideGuide') === 'true');
   const [history, setHistory] = useState(false);
   useTableMotion(game?.events, motion);
   const [aim, setAim] = useState<Throwable>();
@@ -317,6 +326,7 @@ export default function Club() {
   const send = useCallback(async (action: string, extra = {}) => {
     if (busy.current) return;
     const poll = action === 'poll';
+    if (tv && !poll) return;
     if (poll && polling.current) return;
     if (poll) polling.current = true;
     else {
@@ -327,19 +337,20 @@ export default function Club() {
     try {
       const release = room ? /^([a-f0-9]{12})-/.exec(room)?.[1] : import.meta.env.VITE_TABLE_VERSION;
       const code = release ? room?.slice(13) : room;
-      const key = room && seatKey(room, name);
-      const legacyToken = room && name.trim().toLowerCase() === initialName.trim().toLowerCase()
-        ? sessionStorage.getItem('seat:' + room) : null;
-      if (action === 'join' && key && pendingSeat.current?.key !== key) {
-        pendingSeat.current = { key, token: newToken() };
+      let seatToken = token;
+      if (!tv && action === 'join' && room) {
+        const key = seatKey(room, name);
+        const legacyToken = name.trim().toLowerCase() === initialName.trim().toLowerCase()
+          ? sessionStorage.getItem('seat:' + room) : null;
+        if (pendingSeat.current?.key !== key) pendingSeat.current = { key, token: newToken() };
+        seatToken = sessionStorage.getItem(key) || localStorage.getItem(key) || legacyToken || pendingSeat.current.token;
       }
-      const seatToken = action === 'join' && key
-        ? sessionStorage.getItem(key) || localStorage.getItem(key) || legacyToken || pendingSeat.current?.token || token
-        : token;
       const activity = input.current;
       const visible = document.visibilityState === 'visible';
+      const body = tv ? { action: 'watch', room: code } :
+        { action, room: code, token: seatToken, version, tab, visible, activity: activity > acknowledgedInput.current, ...extra };
       const res = await fetch(release ? '/api/poker/' + release : '/api/poker', { method: 'POST', signal: AbortSignal.timeout(6000),
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, room: code, token: seatToken, version, tab, visible, activity: activity > acknowledgedInput.current, ...extra }) });
+        credentials: tv ? 'omit' : 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = response.parse(await res.json());
       if (id !== request.current) return;
       setOffline(false);
@@ -351,8 +362,9 @@ export default function Club() {
         }
         return;
       }
+      if (tv !== (data.me === null)) throw new Error('Unexpected table view');
       acknowledgedInput.current = Math.max(acknowledgedInput.current, activity);
-      if (!poll) setError('');
+      if (!poll || tv) setError('');
       if (['start', 'next', 'fold', 'call', 'raise', 'rabbit', 'credit'].includes(action)) setPanel(null);
       if (action === 'leave') {
         location.replace('/play');
@@ -412,7 +424,7 @@ export default function Club() {
       if (poll) polling.current = false;
       else busy.current = false;
     }
-  }, [room, token, tab, version, navigate, name, initialName, motion, myTurn, lastAction, lang, setPanel, setRaise, audio]);
+  }, [room, token, tab, version, navigate, name, initialName, motion, myTurn, lastAction, lang, setPanel, setRaise, audio, tv]);
 
   useLayoutEffect(() => {
     const timers = speechTimers.current;
@@ -446,14 +458,21 @@ export default function Club() {
     };
   }, []);
 
-  useEffect(() => {
-    if (version === undefined) return;
-    const timer = setInterval(() => send('poll'), 1000);
-    return () => clearInterval(timer);
-  }, [send, version]);
   const atTable = version !== undefined;
+  const tvUnsupported = tv && error === 'Неверный токен';
+  const shouldPoll = tv ? !tvUnsupported : atTable;
+  const poll = useEffectEvent(() => send('poll'));
   useEffect(() => {
-    if (!room || !atTable) return;
+    if (!shouldPoll) return;
+    const first = tv ? setTimeout(() => poll(), 0) : undefined;
+    const timer = setInterval(() => poll(), 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [room, shouldPoll, tv]);
+  useEffect(() => {
+    if (tv || !room || !atTable) return;
     const release = /^([a-f0-9]{12})-/.exec(room)?.[1];
     const presence = (visible: boolean) => {
       const activity = input.current;
@@ -474,15 +493,20 @@ export default function Club() {
       window.removeEventListener('pagehide', away);
       away();
     };
-  }, [room, token, tab, atTable]);
+  }, [room, token, tab, atTable, tv]);
   const latest = game?.messages.at(-1)?.id;
   useLayoutEffect(() => {
     const box = chat.current;
     if (box && followChat.current) box.scrollTop = box.scrollHeight;
   }, [latest, history, panel]);
 
-  const notice = <output role="alert">{offline ? t('Нет связи со столом. Попробуйте ещё раз.') : clubError(lang, error)}</output>;
+  const notice = <output role="alert">{offline ? t('Нет связи со столом. Попробуйте ещё раз.') :
+    tvUnsupported ? t('Для стола этой версии нет трансляции.') : clubError(lang, error)}</output>;
   const brand = <b className="brand">♠ Tomato Club</b>;
+  if (tv && !game) return <main className="club tv" id="main">
+    <header>{brand}<span>{t('Трансляция стола')}</span></header>
+    <div className="tvLoading">{error || offline ? notice : <p role="status">{t('Подключаемся к столу…')}</p>}</div>
+  </main>;
   if (!game) return <main className="club" id="main">
     <header>{brand}<Link to="/">{t('Тренажёр ↗')}</Link></header>
     <section className="lobby">
@@ -515,7 +539,7 @@ export default function Club() {
     send('throw', { text: aim.emoji, target });
     setAim(undefined);
   };
-  const player = (id: number) => game.players.find(p => p.id === id);
+  const player = (id: number | null) => game.players.find(p => p.id === id);
   const mine = players.findIndex(p => p.id === me);
   const hero = player(me);
   const watching = Boolean(hero?.spectator);
@@ -538,17 +562,31 @@ export default function Club() {
   const invalidBet = !Number.isSafeInteger(raise) ? t('Только целые') : raise < min ? t('Мин. ') + min : raise > max ? t('Макс. ') + max : '';
   const next = [t('Открыть флоп'), '', '', t('Открыть тёрн'), t('Открыть ривер'), t('Вскрытие')][board.length];
   const positions = [[0], [0,3], [0,2,4], [0,1,3,5], [0,1,2,4,5], [0,1,2,3,4,5]];
-  const share = <button className="gold" onClick={async () => {
-    try { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2500); }
-    catch { prompt(t('Ссылка на стол'), location.href); }
-  }}>{copied ? t('Скопировано ✓') : t('Пригласить +')}</button>;
-  return <main className="club playing" id="main" data-large={large} data-motion={motion} onKeyDown={e => { if (e.key === 'Escape') setPanel(null); }}>
+  const tvPath = '/play/' + room + '/tv';
+  const copyLink = async (target: 'players' | 'tv') => {
+    const url = target === 'tv' ? new URL(tvPath, location.origin).href : location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(target);
+      setTimeout(() => setCopied(old => old === target ? undefined : old), 2500);
+    } catch {
+      prompt(t(target === 'tv' ? 'Ссылка для ТВ' : 'Ссылка на стол'), url);
+    }
+  };
+  const share = <button className="gold" onClick={() => copyLink('players')}>{copied === 'players' ? t('Скопировано ✓') : t('Пригласить +')}</button>;
+  const Seat = tv ? 'div' : 'button';
+  return <main className={tv ? 'club playing tv' : 'club playing'} id="main" data-large={large} data-motion={motion} onKeyDown={e => { if (e.key === 'Escape') setPanel(null); }}>
     <div className="tableScroll">
       <header>{brand}
+        {tv ? <>
+          <span>{t('Трансляция стола')}</span>
+          <button className="tvHistoryToggle" aria-expanded={panel === 'chat'} onClick={() => setPanel(panel === 'chat' ? null : 'chat')}>{t('Ходы')}</button>
+        </> : <>
         <button className="guideToggle" onClick={toggleGuide} aria-expanded={!hideGuide}>
           {hideGuide ? t('Показать комбинации') : t('Скрыть комбинации')}
         </button>
         {share}
+        {game.canWatch && <a className="tvLink" href={tvPath} target="_blank" rel="noopener noreferrer">{t('На ТВ')}</a>}
         <button className="chatToggle" aria-expanded={panel === 'chat'} onClick={() => setPanel(panel === 'chat' ? null : 'chat')}>{t('Чат')}</button>
         <button type="button" className="soundToggle" aria-label={t('Звук игры')} aria-pressed={!muted}
           title={t(muted ? 'Включить звук' : 'Выключить звук')} onClick={() => {
@@ -561,6 +599,7 @@ export default function Club() {
             <circle cx="12" cy="12" r="3.3" />
           </svg>
         </button>
+        </>}
       </header>
     <div className="room" data-motion={motion} data-compact={hideGuide}>
       {!hideGuide && guideContent}
@@ -586,10 +625,10 @@ export default function Club() {
             const spectator = !p.stack && (idle || !p.cards.length);
             const badge = p.away ? t('Отошёл') : p.sittingOut && (idle || !p.cards.length) ? t('На паузе') : spectator ? t('Зритель') : !idle && !p.cards.length ? t('Со следующей раздачи') : idle ? '' : p.folded ? t('Пас') :
               lastMove && (lastMove.street === board.length || lastMove.kind === 'allin') ? describe(lastMove, lang) : '';
-            return <button key={p.id} id={'seat' + p.id} className="seat"
+            return <Seat key={p.id} id={'seat' + p.id} className="seat"
             data-pos={position} data-lower={position === 0 || position === 1 || position === 5}
-            data-speaking={Boolean(message)} title={message?.text} data-won={Boolean(payout)} data-active={turn === p.id} disabled={!aim || p.id === me}
-            onClick={() => toss(p.id)}>
+            data-speaking={Boolean(message)} title={message?.text} data-won={Boolean(payout)} data-active={turn === p.id} disabled={tv ? undefined : !aim || p.id === me}
+            onClick={tv ? undefined : () => toss(p.id)}>
             <Cards key={hand} cards={p.cards} shown={p.id === me ? p.shown : 0} />
             <b className="avatar">{payout ? '♛' : faces[p.id % 6]}</b>
             <span className="bankroll">
@@ -613,7 +652,7 @@ export default function Club() {
               </span>
             </small> : badge && <small key={'move'+lastMove?.id} data-kind={lastMove?.kind}>{badge}</small>}
             {message && <span key={'speech' + message.id} className="speechBubble" data-message={message.id}><span className="speechText"><span className="speechName">{message.name}: </span>{message.text}</span></span>}
-          </button>;
+          </Seat>;
           })}
         </div>
         </div>
@@ -622,15 +661,18 @@ export default function Club() {
           {game.refund > 0 && <span>{t('Возврат · ')}{game.refund}</span>}
         </div>}
         {spectators.length > 0 && <p title={spectators.map(p => p.name).join(', ')}>{t('Зрители · ')}{spectators.length}</p>}
-        <div className="reactions">
+        {!tv && <div className="reactions">
           {aim ? <button className="stopAim" onClick={() => setAim(undefined)}>{aim.emoji}{t(' Выбери цель на столе · Отмена ×')}</button> :
             reactions.map(text => <button key={text} onClick={() => send('say', { text })}>{text}</button>)}
           {!aim && throwables.filter(item => game.throwables.includes(item.emoji)).map(item =>
             <button key={item.emoji} aria-label={t(item.label)} title={t(item.label)} data-kind={item.kind}
               disabled={players.length < 2} onClick={() => { setPanel(null); setAim(item); }}>{item.emoji}</button>)}
-        </div>
+        </div>}
       </section>
-      <aside data-open={panel === 'chat'}>
+      {tv ? <aside className="tvActions" data-open={panel === 'chat'}>
+        <h2>{t('Ходы')}<button className="tvHistoryToggle" aria-label={t('Закрыть')} onClick={() => setPanel(null)}>×</button></h2>
+        <ActionHistory events={game.events} />
+      </aside> : <aside data-open={panel === 'chat'}>
         <h2><button aria-pressed={!history} onClick={() => { followChat.current = true; setHistory(false); }}>{t('Чат')}</button>
           <button aria-pressed={history} onClick={() => setHistory(true)}>{t('Ходы')}</button><span>{players.length} / 6</span>
           <button className="chatToggle" aria-label={t('Закрыть чат')} onClick={() => setPanel(null)}>×</button></h2>
@@ -644,7 +686,7 @@ export default function Club() {
           <input aria-label={t('Сообщение')} maxLength={200} placeholder={t('Написать…')} value={draft} onChange={e => setDraft(e.target.value)} />
           <button className="gold" aria-label={t('Отправить')} disabled={!draft.trim()}>↑</button>
         </form>
-      </aside>
+      </aside>}
     </div>
     </div>
     <dialog open={panel !== null && panel !== 'chat'} aria-label={panelTitle}>
@@ -654,6 +696,7 @@ export default function Club() {
       <div className="panelBody" key={panel}>
       {panel === 'settings' ? <div className="settings">
         <div className="host">{t('Ведущий · ')}{host ? t('Вы') : player(game.host)?.name}</div>
+        {game.canWatch && <button onClick={() => copyLink('tv')}>{copied === 'tv' ? t('Скопировано ✓') : t('Скопировать ссылку для ТВ')}</button>}
         {tournament && <div className="host">{t('Уровень ')}{Math.min(11, Math.floor(Math.max(0, hand - 1) / 5) + 1)} · {players.filter(p => p.stack || (!idle && !p.folded)).length}{t(' в игре · Без докупок')}</div>}
         {game.mode === 'cash' && <div className="options">
           {idle && host && <select aria-label={t('Блайнды')} value={game.bigBlind} onChange={e => send('stakes', { amount: Number(e.target.value) })}>
@@ -682,7 +725,14 @@ export default function Club() {
       </div> : panel === 'results' ? <RoundResults game={game} /> : panel === 'guide' && guideContent}
       </div>
     </dialog>
-    <div className="controls" aria-label={t('Управление игрой')}>
+    {tv ? <footer className="tvStatus">
+      {notice}
+      {game.champion && <strong>{t('🏆 Победа в турнире · ')}{game.champion}</strong>}
+      {turn >= 0 && <div className="turn"><b>{t('Ходит ')}{player(turn)?.name}</b>
+        {game.seconds > 0 && <span>{game.seconds}{t(' с')}</span>}</div>}
+      {turn === -2 && <strong>{t('Ждём ведущего · ')}{next}</strong>}
+      {idle && game.winners.length > 0 && <button className="won" onClick={() => setPanel('results')}>{t('Итоги ↗')}</button>}
+    </footer> : <div className="controls" aria-label={t('Управление игрой')}>
       {notice}
       <div className="dockHead">
         <button className="myHand" onClick={() => setPanel(panel === 'guide' ? null : 'guide')}>
@@ -733,6 +783,6 @@ export default function Club() {
                   <button onClick={() => setRaise(max)}>{t('Олл-ин')}</button>
                 </div>}</>}
               </div>}
-        </div>
+        </div>}
   </main>;
 }

@@ -319,12 +319,12 @@ function view(r, me) {
   return {
     pots: split ? [...split.pots.values()].map(({ pot }) => pot) : [],
     refund: split?.refunds[0]?.amount ?? 0,
-    room: r.room, me: me.id, version: r.version, hand: r.hand, players, dealer: r.dealer, turn: r.turn,
+    room: r.room, me: me?.id ?? null, version: r.version, hand: r.hand, players, dealer: r.dealer, turn: r.turn,
     host: r.host, sb: r.sb, bb: r.bb, bigBlind: r.bigBlind, mode: r.mode, champion: r.champion, events: r.events,
     seconds: r.turn === -1 || r.deadline == null ? 0 : Math.max(0, Math.ceil((r.deadline - Date.now()) / 1000)),
-    board: r.board, rabbit: r.rabbit, canRabbit: canRabbit(r, me), pot: r.players.reduce((sum, p) => sum + p.paid, 0),
-    ...(r.turn === me.id ? limits(r, me) : { call: 0, min: 0, max: 0 }),
-    result: r.result, winners: r.winners, messages: r.messages, throwables,
+    board: r.board, rabbit: r.rabbit, canRabbit: Boolean(me && canRabbit(r, me)), pot: r.players.reduce((sum, p) => sum + p.paid, 0),
+    ...(r.turn === me?.id ? limits(r, me) : { call: 0, min: 0, max: 0 }),
+    result: r.result, winners: r.winners, messages: r.messages, throwables, canWatch: true,
   };
 }
 
@@ -363,8 +363,9 @@ function addPlayer(r, token, name) {
 export function poker(body) {
   if (!body || typeof body !== 'object') return fail('Неверный запрос');
   const { action, token, room, name, version, amount, text, target, mask, sittingOut, mode = 'cash' } = body;
-  if (typeof token !== 'string' || !/^[a-f0-9]{32}$/.test(token)) return fail('Неверный токен');
   let r = rooms.get(room);
+  if (action === 'watch') return r ? view(r) : fail('Стол не найден');
+  if (typeof token !== 'string' || !/^[a-f0-9]{32}$/.test(token)) return fail('Неверный токен');
   if (action === 'create') {
     if (!['cash', 'tournament'].includes(mode)) return fail('Неверный режим игры');
     const existing = [...rooms.values()].find(table => table.players.some(p => p.token === token && present(p)));
