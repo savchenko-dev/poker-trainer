@@ -369,6 +369,45 @@ function TvRunout({ game, odds }: { game: Game; odds: ReturnType<typeof useRunou
   </section>;
 }
 
+type TvWinner = Game['winners'][number] & { combo: ReturnType<typeof currentHand> };
+
+function TvVictory({ winners, board, rabbit, bigBlind }: {
+  winners: TvWinner[]; board: string[]; rabbit: string[]; bigBlind: number;
+}) {
+  const { lang } = useLang();
+  const t = clubText(lang);
+  const total = winners.reduce((sum, w) => sum + w.amount, 0);
+  const multiple = winners.length > 1;
+  const grouped = winners.length >= 3;
+  const boardBest = grouped ? new Set(winners.flatMap(w => w.combo.best)) : undefined;
+  return <div className="tvVictory" data-count={winners.length} data-grouped={grouped} data-big-pot={total >= bigBlind * 100} role="status">
+    <div className="tvPot victoryKicker">{t(multiple ? 'Разыграно' : 'Победитель')}{multiple && <b>{total.toLocaleString(lang)} ♦</b>}</div>
+    <div className="victoryLineup">
+      {winners.map(w => <div key={w.id} className="victoryPlayer">
+        <div className="victoryHeadline">
+          <strong className="victoryName" title={w.name}>{w.name}</strong>
+          <b className="victoryAmount">+{w.amount.toLocaleString(lang)} <span aria-hidden="true">♦</span></b>
+        </div>
+        <span className="victoryCombo" title={w.combo.title || undefined}>{w.combo.title || t('Победа без вскрытия')}</span>
+        {!grouped && w.combo.best.length > 0 && <Cards cards={w.combo.best} best={new Set(w.combo.best)} />}
+      </div>)}
+    </div>
+    {(grouped || !winners.some(w => w.combo.best.length) || rabbit.length > 0) && board.length + rabbit.length > 0 &&
+      <div className="victoryBoard">
+        {rabbit.length > 0 && <span>🐇 {t('Докрутка карт')}</span>}
+        <Cards cards={board} rabbit={rabbit} best={boardBest?.size ? boardBest : undefined} />
+      </div>}
+  </div>;
+}
+
+function TvShotClock({ seconds }: { seconds: number }) {
+  return <span className="tvShotClock" data-urgent={seconds <= 5} aria-hidden="true">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" />
+      <circle cx="16" cy="16" r="13" pathLength="30" strokeDasharray={Math.min(30, seconds) + ' 30'} /></svg>
+    <b>{seconds}</b>
+  </span>;
+}
+
 export default function Club({ tv = false }: { tv?: boolean }) {
   const { lang } = useLang();
   const t = clubText(lang);
@@ -397,7 +436,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   const [large, setLarge] = useState(() => tv || localStorage.getItem('clubLarge') === 'true');
   const [hideGuide, setHideGuide] = useState(() => tv || localStorage.getItem('clubHideGuide') === 'true');
   const [history, setHistory] = useState(false);
-  useTableMotion(game?.events, motion, tv && game ? { hand: game.hand, street: game.board.length, finished: game.turn === -1 } : undefined);
+  useTableMotion(game?.events, motion, tv && game ? { room: game.room, hand: game.hand, street: game.board.length, finished: game.turn === -1 } : undefined);
   const [aim, setAim] = useState<Throwable>();
   const [raise, setRaise] = useState(0);
   const busy = useRef(false), polling = useRef(false);
@@ -656,7 +695,6 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   const guideContent = <HandGuide combo={combo} hole={hole} odds={odds?.key === oddsKey ? odds.values : []} />;
   const winner = game.winners.length === 1 ? game.winners[0] : undefined;
   const tvWinners = tv && idle ? game.winners.map(w => ({ ...w, combo: currentHand(w.cards, board, lang) })) : [];
-  const winningBoard = new Set(tvWinners.flatMap(w => w.combo.best));
   const panelTitle = panel === 'settings' ? t('Настройки стола') : panel === 'results' ? t('Итоги · №') + hand : t('Комбинации');
   const wager = (hero?.bet ?? 0) + game.call;
   const invalidBet = !Number.isSafeInteger(raise) ? t('Только целые') : raise < min ? t('Мин. ') + min : raise > max ? t('Макс. ') + max : '';
@@ -708,22 +746,15 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       <section>
         <div className="stakes">{tournament ? t('Турнир') : t('Холдем')} · {game.bigBlind / 2} / {game.bigBlind} <span className="host">{t('Ведущий · ')}{host ? t('ты') : player(game.host)?.name}</span><span>{hand ? (lang === 'ru' ? '№' : '#') + hand : players.length + ' / 6'}</span></div>
         <div className="arena" onPointerDown={() => setPanel(null)}>
-        {tv && runout ? <TvRunout game={game} odds={tvOdds} /> : <div className="felt" data-aim={aim?.kind} data-showdown={tv ? winningBoard.size > 0 : undefined}>
-          {tv ? <div className="tvCenter">
-            {hand > 0 ? <>
+        {tv && runout ? <TvRunout game={game} odds={tvOdds} /> : <div className="felt" data-aim={aim?.kind}>
+          {tv ? <div className="tvCenter" data-result={tvWinners.length > 0}>
+            {tvWinners.length > 0 ? <TvVictory winners={tvWinners} board={board} rabbit={rabbit} bigBlind={game.bigBlind} /> : hand > 0 ? <>
               <div className="tvPot">
                 <Chips stack={pot} />
-                <b>{t('Банк')} <strong>{idle ? tvWinners.reduce((sum, w) => sum + w.amount, 0) : pot} ♦</strong></b>
+                <b>{t('Банк')} <strong>{pot} ♦</strong></b>
               </div>
-              <Cards key={hand} cards={board} rabbit={rabbit} boardSlots={5} best={winningBoard.size ? winningBoard : undefined} />
+              <Cards key={hand} cards={board} rabbit={rabbit} boardSlots={5} />
               {rabbit.length > 0 && <span className="rabbitResult" data-count={rabbit.length}>🐇 {t('Докрутка карт')}</span>}
-              {tvWinners.length > 0 && <div className="tvOutcome" role="status">
-                {tvWinners.map(w => <div key={w.id} className="tvResult">
-                  <strong><span aria-hidden="true">♛</span> {w.name}</strong>
-                  <span>{w.combo.title || t('Без вскрытия')}</span>
-                  {tvWinners.length > 1 && <b>+{w.amount} ♦</b>}
-                </div>)}
-              </div>}
             </> : <div className="tvWaiting">
               <span aria-hidden="true">♠</span><strong>Tomato Club</strong>
               <small>{t(players.length < 2 ? 'Ждём друзей' : 'Все в сборе?')}</small>
@@ -760,14 +791,15 @@ export default function Club({ tv = false }: { tv?: boolean }) {
               <Chips stack={p.stack} />
               <span className="identity">
                 <strong title={p.name}><span>{p.name.slice(0, p.name.length - suffix.length)}</span>{suffix}{longStack && p.id === me && t(' · Вы')}</strong>
-                <span className="balance" data-long={longStack}>{p.stack}{!longStack && (p.id === me ? t(' ♦ Вы') : ' ♦')}</span>
+                <span className="balance" data-long={longStack}>{tv ? <span key={`${hand}/${p.stack}`} className="tvStack" data-stack={p.stack}>{p.stack}</span> : p.stack}{!longStack && (p.id === me ? t(' ♦ Вы') : ' ♦')}</span>
               </span>
             </span>
             <span className="positions">
-              {game.dealer === p.id && <i title={t('Дилер')}>D</i>}
+              {game.dealer === p.id && <i className={tv ? 'tvDealer' : undefined} title={t('Дилер')}>D</i>}
               {game.sb === p.id && <i data-position="sb" title={t('Малый блайнд')}>SB</i>}
               {game.bb === p.id && <i data-position="bb" title={t('Большой блайнд')}>BB</i>}
             </span>
+            {tv && turn === p.id && game.seconds > 0 && <TvShotClock seconds={game.seconds} />}
             {p.bet > 0 ? <small key={hand + '-' + board.length} className="wager" data-kind={lastMove?.kind} aria-label={t('Ставка ') + p.name + ' · ' + p.bet}>
               <Chips stack={p.bet} bets={game.events.filter(e => e.from === p.id && e.hand === hand &&
                 e.street === board.length && e.amount > 0 && e.kind !== 'credit' && e.kind !== 'win')} />

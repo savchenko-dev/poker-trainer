@@ -143,22 +143,72 @@ function pushPile(felt: HTMLElement, from: Point, to: Point, values: number[], d
 function settleChips() {
   const felt = document.querySelector('.club .felt');
   if (!felt) return;
-  felt.querySelectorAll('.betChips i').forEach(chip => chip.getAnimations().forEach(animation => animation.cancel()));
-  felt.querySelectorAll('.flight,.chipPacket').forEach(element => {
+  felt.querySelectorAll<HTMLElement>('.tvStack[data-count],.tvVictory[data-live]').forEach(part => {
+    delete part.dataset.count;
+    delete part.dataset.live;
+  });
+  felt.querySelectorAll('.betChips i,.tvStack,.tvDealer,.tvVictory').forEach(part => part.getAnimations().forEach(animation => animation.cancel()));
+  felt.querySelectorAll('.flight,.chipPacket,.tvConfetti').forEach(element => {
     element.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
     element.remove();
   });
 }
 
+function countStack(stack: HTMLElement, amount: number, delay: number) {
+  const end = Number(stack.dataset.stack);
+  const start = Math.max(0, end - amount);
+  stack.dataset.count = String(start);
+  const clock = stack.animate([], { duration: 930, delay, easing: 'cubic-bezier(.19,.62,.31,1)' });
+  clock.oncancel = clock.onfinish = () => { delete stack.dataset.count; };
+  const update = () => {
+    if (!stack.isConnected || clock.playState !== 'running') return;
+    const progress = clock.effect?.getComputedTiming().progress;
+    if (typeof progress === 'number') stack.dataset.count = String(Math.round(start + (end - start) * progress));
+    requestAnimationFrame(update);
+  };
+  requestAnimationFrame(update);
+}
+
+function celebrate(felt: HTMLElement) {
+  const prize = felt.querySelector<HTMLElement>('.tvVictory');
+  if (!prize) return;
+  prize.dataset.live = 'true';
+  const confetti = document.createElement('span');
+  const clock = prize.animate([], { duration: 2900 });
+  clock.oncancel = clock.onfinish = () => {
+    delete prize.dataset.live;
+    confetti.remove();
+  };
+  if (prize.dataset.bigPot !== 'true') return;
+  confetti.className = 'tvConfetti';
+  confetti.setAttribute('aria-hidden', 'true');
+  felt.append(confetti);
+  for (let i = 0; i < 36; i++) {
+    const shard = document.createElement('i');
+    const direction = i % 2 ? 1 : -1;
+    const span = felt.clientWidth * (.23 + i % 9 * .028) * direction;
+    const rise = felt.clientHeight * (.32 + i % 7 * .035);
+    shard.dataset.tone = String(i % 4);
+    confetti.append(shard);
+    shard.animate([
+      { transform: 'translate(0,0) scale(.1)', opacity: 0 },
+      { transform: `translate(${span * .66}px,${-rise}px) rotate(${direction * 170}deg)`, opacity: 1, offset: .36 },
+      { transform: `translate(${span}px,${felt.clientHeight * .42}px) rotate(${direction * 570}deg)`, opacity: 0 },
+    ], { duration: 1950 + i % 5 * 130, delay: i % 7 * 31, fill: 'backwards', easing: 'cubic-bezier(.18,.57,.53,1)' });
+  }
+}
+
 export function useTableMotion(events: Action[] | undefined, enabled: boolean,
-  { hand, street, finished }: { hand?: number; street?: number; finished?: boolean } = {}) {
+  { room, hand, street, finished }: { room?: string; hand?: number; street?: number; finished?: boolean } = {}) {
   const { lang } = useLang();
   const last = useRef<number | undefined>(undefined);
-  const tvRound = useRef<{ hand: number | undefined; street: number | undefined; finished: boolean | undefined }>(undefined);
+  const tvRound = useRef<{ room: typeof room; hand: typeof hand; street: typeof street; finished: typeof finished }>(undefined);
+  const dealerPosition = useRef<{ seat: string; rect: DOMRect }>(undefined);
   const piles = useRef(new Map<string, { stack: DOMRect | undefined; bet: DOMRect | undefined; amount: number }>());
   useLayoutEffect(() => {
     const resize = () => {
       piles.current.clear();
+      dealerPosition.current = undefined;
       settleChips();
     };
     window.addEventListener('resize', resize);
@@ -168,7 +218,7 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean,
     const previous = last.current;
     last.current = events?.at(-1)?.id ?? (events ? 0 : undefined);
     const previousRound = tvRound.current;
-    tvRound.current = { hand, street, finished };
+    tvRound.current = { room, hand, street, finished };
     const felt = document.querySelector<HTMLElement>('.club .felt');
     const previousPiles = piles.current;
     piles.current = new Map(Array.from(felt?.querySelectorAll('.seat') ?? [], seat => {
@@ -179,9 +229,23 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean,
       }];
     }));
     if (!felt) return;
+    if (room && previousRound && (room !== previousRound.room || hand !== previousRound.hand)) settleChips();
     const tvPot = visibleRect(felt.querySelector('.tvPot'));
+    const marker = felt.querySelector<HTMLElement>('.tvDealer');
+    const markerRect = visibleRect(marker);
+    const dealerSeat = marker?.closest('.seat')?.id;
+    const oldDealer = dealerPosition.current;
+    dealerPosition.current = markerRect && dealerSeat ? { seat: dealerSeat, rect: markerRect } : undefined;
     if (!enabled) return settleChips();
-    if (!events || previous === undefined) return;
+    if (!events || previous === undefined || room !== previousRound?.room) return;
+    if (marker && markerRect && oldDealer && dealerSeat !== oldDealer.seat) {
+      const x = oldDealer.rect.x - markerRect.x, y = oldDealer.rect.y - markerRect.y;
+      marker.animate([
+        { transform: `translate(${x}px,${y}px)` },
+        { transform: `translate(${x * .35}px,${y * .35 - 20}px) scale(1.11)`, offset: .58 },
+        { transform: 'none' },
+      ], { duration: 650, easing: 'cubic-bezier(.23,.66,.28,1)' });
+    }
     const table = felt.getBoundingClientRect();
     const cx = felt.clientWidth / 2, cy = felt.clientHeight / 2;
     const point = (rect: DOMRect) => ({
@@ -201,24 +265,32 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean,
     const at = (a: number, b: number, scale: number) => `translate(${a}px,${b}px) translate(-50%,-50%) scale(${scale})`;
     const pending = events.filter(e => e.id > previous && (hand === undefined || e.hand === hand)).slice(-8);
     const payoutDelay = collect ? 820 : 0;
+    if (tvPot && pending.some(event => event.kind === 'win')) celebrate(felt);
     pending.forEach((event, index) => {
       const source = document.getElementById('seat' + event.from);
       if (!source) return;
       const { x, y } = point(source.getBoundingClientRect());
       const payout = event.kind === 'win';
       const delay = index * 240 + (payout ? payoutDelay : 0);
-      const badge = document.createElement('span');
-      badge.className = 'flight ' + event.kind;
-      badge.textContent = describe(event, lang);
-      felt.append(badge);
-      const tx = x + (cx-x)*.55, ty = y + (cy-y)*.55;
-      badge.animate([
-        { transform: at(x,y,.4), opacity: 0 },
-        { transform: at(tx,ty,1.15), opacity: 1, offset: .26 },
-        { transform: at(tx,ty,1), opacity: 1, offset: .8 },
-        { transform: at(tx,ty-15,.9), opacity: 0 },
-      ], { duration: 1550, delay }).onfinish = () => badge.remove();
+      if (!tvPot || !payout) {
+        const featured = room && ['raise', 'call', 'fold'].includes(event.kind);
+        const badge = document.createElement('span');
+        badge.className = 'flight ' + event.kind + (featured ? ' tvMove' : '');
+        badge.textContent = describe(event, lang);
+        badge.setAttribute('aria-hidden', 'true');
+        felt.append(badge);
+        const travel = featured ? .34 : .55;
+        const tx = x + (cx - x) * travel, ty = y + (cy - y) * travel;
+        badge.animate([
+          { transform: at(x,y,.4), opacity: 0 },
+          { transform: at(tx,ty,1.15), opacity: 1, offset: .26 },
+          { transform: at(tx,ty,1), opacity: 1, offset: .8 },
+          { transform: at(tx,ty-15,.9), opacity: 0 },
+        ], { duration: featured ? 1830 : 1550, delay }).onfinish = () => badge.remove();
+      }
       if (!event.amount || event.kind === 'credit') return;
+      const balance = payout && tvPot ? source.querySelector<HTMLElement>('.tvStack') : undefined;
+      if (balance) countStack(balance, event.amount, delay + 550);
       const current = piles.current.get(source.id);
       const old = previousPiles.get(source.id);
       const stack = (payout ? current?.stack : old?.stack) ?? current?.stack ?? old?.stack ?? visibleRect(source.querySelector('.balance'));
@@ -249,5 +321,5 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean,
         }
       });
     });
-  }, [events, enabled, lang, hand, street, finished]);
+  }, [events, enabled, lang, room, hand, street, finished]);
 }

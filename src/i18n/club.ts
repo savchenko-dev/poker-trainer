@@ -2,6 +2,7 @@ import type { Lang } from './LanguageContext';
 
 const english = {
   "Разыграно": "Total pot",
+  "Победитель": "Winner",
   "Получено": "Won",
   "Победа без вскрытия": "Won without showdown",
   "На руках ": "Hole cards ",
