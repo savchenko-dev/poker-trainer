@@ -149,6 +149,9 @@ function settleChips() {
     delete part.dataset.moving;
   });
   felt.querySelectorAll('.betChips i,.stackAmount,.dealerChip,.tvVictory').forEach(part => part.getAnimations().forEach(animation => animation.cancel()));
+  felt.querySelectorAll('.seat').forEach(seat => {
+    seat.getAnimations().filter(animation => animation.id === 'allin').forEach(animation => animation.cancel());
+  });
   felt.querySelectorAll('.flight,.chipPacket,.tvConfetti').forEach(element => {
     element.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
     element.remove();
@@ -220,7 +223,7 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean,
     last.current = events?.at(-1)?.id ?? (events ? 0 : undefined);
     const previousRound = round.current;
     round.current = { tv, room, hand, street, finished };
-    const felt = document.querySelector<HTMLElement>('.club .felt');
+    const felt = document.querySelector<HTMLElement>('.club .felt:not([inert])');
     const previousPiles = piles.current;
     piles.current = new Map(Array.from(felt?.querySelectorAll('.seat') ?? [], seat => {
       const bet = seat.querySelector<HTMLElement>('.betChips');
@@ -229,7 +232,7 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean,
         bet: visibleRect(bet), amount: Number(bet?.dataset.total ?? 0),
       }];
     }));
-    if (!felt) return;
+    if (!felt) return settleChips();
     if (previousRound && (room !== previousRound.room || hand !== previousRound.hand || tv !== previousRound.tv)) settleChips();
     const potRect = visibleRect(felt.querySelector(tv ? '.tvPot' : '.pot'));
     const marker = felt.querySelector<HTMLElement>('.dealerChip');
@@ -280,7 +283,15 @@ export function useTableMotion(events: Action[] | undefined, enabled: boolean,
       const payout = event.kind === 'win';
       const payoutDelay = tv ? collect ? 820 : 0 : chipsSettledAt;
       const delay = index * 240 + (payout ? payoutDelay : 0);
-      if (!tv || !potRect || !payout) {
+      if (!tv && event.kind === 'allin') {
+        if (!finished) {
+          const spark = source.animate([
+            { boxShadow: '0 0 0 2px #ffc39e,0 0 30px #ff7849c9,inset 0 0 17px #e9924c65', offset: .22 },
+            { boxShadow: '0 0 0 1px #ea8845,0 0 16px #f469435c', offset: .58 },
+          ], { duration: 960, delay, easing: 'ease-out' });
+          spark.id = 'allin';
+        }
+      } else if (!tv || !potRect || !payout) {
         const featured = tv && ['raise', 'call', 'fold'].includes(event.kind);
         const badge = document.createElement('span');
         badge.className = 'flight ' + event.kind + (featured ? ' tvMove' : '');
