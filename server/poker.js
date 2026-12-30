@@ -8,6 +8,8 @@ const ranks = '23456789TJQKA';
 const stakes = [2, 10, 20, 50, 100];
 const tournamentStakes = [10, 20, 30, 50, 100, 200, 400, 800, 1600, 3200, 6400];
 const turnMs = 30_000;
+const runoutStepMs = 2_200;
+const runoutRiverMs = 4_200;
 const absentMs = 300_000;
 const heartbeatGraceMs = 10_000;
 const present = p => !p.left && !p.expired;
@@ -141,6 +143,7 @@ function finish(r) {
   r.players.forEach(p => { p.bet = 0; p.paid = 0; });
   r.turn = -1;
   r.deadline = null;
+  r.runoutAt = null;
   seatWaiting(r);
 }
 
@@ -157,8 +160,7 @@ function advance(r, from) {
   }
   if (live.some(p => !p.stack) && (able.length <= 1 || r.board.length === 5)) {
     live.forEach(p => { p.shown = 3; });
-    while (r.board.length < 5) r.board.push(...dealStreet(r.deck, r.board.length));
-    return finish(r);
+    r.runoutAt = Date.now() + (r.board.length === 4 ? runoutRiverMs : runoutStepMs);
   }
   r.turn = -2;
   r.deadline = null;
@@ -174,12 +176,16 @@ function canRabbit(r, me) {
     [0, 3, 4].includes(r.board.length) && r.rabbit.length === 0;
 }
 
-function nextStreet(r) {
-  if (r.board.length === 5) return finish(r);
+function openStreet(r) {
   r.board.push(...dealStreet(r.deck, r.board.length));
   r.wager = 0;
   r.raise = r.bigBlind;
   r.players.forEach(p => { p.bet = 0; p.acted = null; });
+}
+
+function nextStreet(r) {
+  if (r.board.length === 5) return finish(r);
+  openStreet(r);
   advance(r, r.dealer);
 }
 
@@ -254,7 +260,7 @@ function move(r, p, action, amount) {
 }
 
 function disconnect(r, p, forfeit = false) {
-  const bettingOver = r.turn === -2 && (r.board.length === 5 || r.players.filter(ready).length <= 1);
+  const bettingOver = r.runoutAt !== null || (r.turn === -2 && (r.board.length === 5 || r.players.filter(ready).length <= 1));
   if (forfeit) {
     if (r.turn !== -1 && !p.folded && (bettingOver || !p.stack)) return fail('Дождись вскрытия перед выходом из турнира');
     p.forfeited = true;
@@ -295,6 +301,14 @@ function tick(r) {
   }
   seatWaiting(r);
   transferHost(r);
+  if (r.runoutAt !== null && now >= r.runoutAt) {
+    if (r.board.length === 5) finish(r);
+    else {
+      openStreet(r);
+      r.runoutAt = now + (r.board.length === 4 ? runoutRiverMs : runoutStepMs);
+    }
+    r.version++;
+  }
   const p = r.players.find(p => p.id === r.turn);
   if (p && (p.expired || (r.deadline != null && now >= r.deadline))) move(r, p, p.bet === r.wager ? 'call' : 'fold');
 }
@@ -319,6 +333,7 @@ function view(r, me) {
   return {
     pots: split ? [...split.pots.values()].map(({ pot }) => pot) : [],
     refund: split?.refunds[0]?.amount ?? 0,
+    runout: r.runoutAt !== null && split ? { contenders: [...split.pots.values()].map(({ contenders }) => contenders.map(p => p.id)) } : null,
     room: r.room, me: me?.id ?? null, version: r.version, hand: r.hand, players, dealer: r.dealer, turn: r.turn,
     host: r.host, sb: r.sb, bb: r.bb, bigBlind: r.bigBlind, mode: r.mode, champion: r.champion, events: r.events,
     seconds: r.turn === -1 || r.deadline == null ? 0 : Math.max(0, Math.ceil((r.deadline - Date.now()) / 1000)),
@@ -380,7 +395,7 @@ export function poker(body) {
     do { code = randomBytes(12).toString('hex').toUpperCase(); } while (rooms.has(code));
     r = { room: code, players: [], version: 0, hand: 0, seat: -1, dealer: -1, turn: -1,
       host: -1, sb: -1, bb: -1, bigBlind: 10, mode, champion: null, board: [], rabbit: [], result: '', winners: [], messages: [], messageId: 0,
-      events: [], eventId: 0, deadline: null, seen: Date.now() };
+      events: [], eventId: 0, deadline: null, runoutAt: null, seen: Date.now() };
     const error = addPlayer(r, token, name);
     if (error) return error;
     touch(r.players[0], action, body);
@@ -414,12 +429,12 @@ export function poker(body) {
   } else if (action === 'leave') {
     if (p.spectator) {
       p.left = true;
-      if (r.players.every(other => other.left)) rooms.delete(r.room);
+      if (r.runoutAt === null && r.players.every(other => other.left)) rooms.delete(r.room);
       return view(r, p);
     }
     const error = disconnect(r, p, r.mode === 'tournament' && r.hand > 0);
     if (error) return error;
-    if (r.players.every(other => other.left)) rooms.delete(r.room);
+    if (r.runoutAt === null && r.players.every(other => other.left)) rooms.delete(r.room);
   } else {
     if (p.spectator) return fail('Зритель не может управлять игрой');
     if (version !== r.version) return fail('Состояние стола изменилось');
@@ -441,7 +456,7 @@ export function poker(body) {
     } else if (action === 'start' || action === 'next' || action === 'credit' || action === 'stakes') {
       if (p.id !== r.host) return fail('Только ведущий');
       if (action === 'next') {
-        if (r.turn !== -2) return fail('Раунд ещё не завершён');
+        if (r.runoutAt !== null || r.turn !== -2) return fail('Раунд ещё не завершён');
         nextStreet(r);
         r.version++;
         return view(r, p);

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { useLang, type Lang } from '../../i18n/LanguageContext';
 import { clubError, clubText } from '../../i18n/club';
 import { formatCard, parseCard } from '../../engine/cards';
+import type { RunoutOdds, RunoutOddsInput } from '../../engine/runoutOdds';
 import { PlayingCard } from '../components/PlayingCard';
 import { cardLabel, currentHand, HandGuide } from './ClubHands';
 import { actionLabels, actionSchema, ActionHistory, Chips, describe, useTableMotion } from './ClubActions';
@@ -22,6 +23,7 @@ const table = z.object({
   messages: z.object({ id: num, from: num, name: str, text: str, target: num.optional() }).array(),
   throwables: str.array().default(['🍅', '❄️']),
   canWatch: z.boolean().optional(),
+  runout: z.object({ contenders: num.array().array() }).nullish(),
 });
 type Game = z.infer<typeof table>;
 type Message = Game['messages'][number];
@@ -305,6 +307,68 @@ function positionSpeech(arena: HTMLElement) {
   return placed;
 }
 
+function useRunoutOdds(game: Game | undefined, tv: boolean) {
+  const handKey = tv && game?.runout ? `${game.room}/${game.hand}` : '';
+  const key = handKey ? `${handKey}/${game?.board.join('')}` : '';
+  const [result, setResult] = useState<{ handKey: string; key: string; values: RunoutOdds[] }>();
+  const input = useEffectEvent((): RunoutOddsInput | undefined => game?.runout ? {
+    board: game.board,
+    hands: game.players.filter(p => !p.folded && p.shown === 3).map(({ id, cards }) => ({ id, cards })),
+    contenders: game.runout.contenders,
+  } : undefined);
+  useEffect(() => {
+    if (!key) return;
+    const request = input();
+    if (!request) return;
+    const worker = new Worker(new URL('../../engine/runoutOdds.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }: MessageEvent<RunoutOdds[]>) => {
+      setResult({ handKey, key, values: data });
+      worker.terminate();
+    };
+    worker.postMessage(request);
+    return () => worker.terminate();
+  }, [handKey, key]);
+  return { values: handKey && result?.handKey === handKey ? result.values : [], pending: result?.key !== key };
+}
+
+function TvRunout({ game, odds }: { game: Game; odds: ReturnType<typeof useRunoutOdds> }) {
+  const { lang } = useLang();
+  const t = clubText(lang);
+  const { board, players, pot, refund } = game;
+  const contenders = players.filter(p => !p.folded && p.shown === 3);
+  const street = board.length === 5 ? t('Ривер') : board.length === 4 ? t('Тёрн') : board.length === 3 ? t('Флоп') : t('Префлоп');
+  const percent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: board.length ? 1 : 0 });
+  const probability = (value: number | undefined) => value === undefined || odds.pending ? '…' : `${board.length ? '' : '≈'}${percent.format(value)}`;
+
+  return <section className="tvRunout" aria-labelledby="runoutTitle">
+    <div className="runoutLayout" data-duel={contenders.length === 2}>
+      <div className="runoutIntro">
+        <h1 id="runoutTitle">{t('ALL IN')}</h1>
+        <div className="runoutBank">{t('Банк')} <b>{(pot - refund).toLocaleString(lang)} ♦</b></div>
+      </div>
+      <div className="runoutBoard" data-street={board.length}>
+        <div key={street} className="runoutStreet" role="status">{street}</div>
+        <Cards cards={board} boardSlots={5} />
+      </div>
+      <div className="runoutLineup" data-count={contenders.length}>
+        {contenders.map(p => {
+          const chance = odds.values.find(value => value.id === p.id);
+          return <div key={p.id} className="runoutContender">
+            <Cards cards={p.cards} />
+            <div className="runoutPlayer" title={p.name}>{p.name}</div>
+            <div className="runoutWin">
+              <strong>{probability(chance?.win)}</strong>
+              <span>{t('Победа в банке')}</span>
+            </div>
+            <div className="runoutBar" aria-hidden="true"><i style={{ transform: `scaleX(${chance?.win ?? 0})` }} /></div>
+            <div className="runoutSplit"><span>{t('Только делёж')}</span> <b>{probability(chance?.split)}</b></div>
+          </div>;
+        })}
+      </div>
+    </div>
+  </section>;
+}
+
 export default function Club({ tv = false }: { tv?: boolean }) {
   const { lang } = useLang();
   const t = clubText(lang);
@@ -313,6 +377,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   const [panel, setPanel] = useState<'guide' | 'settings' | 'results' | 'chat' | null>(null);
   const navigate = useNavigate();
   const [game, setGame] = useState<Game>();
+  const tvOdds = useRunoutOdds(game, tv);
   const [speech, setSpeech] = useState<Message[]>([]);
   const speechTimers = useRef(new Map<number, number>());
   const [initialName] = useState(() => tv ? '' : localStorage.getItem('clubName') ?? '');
@@ -564,7 +629,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
     </section>
   </main>;
 
-  const { me, turn, messages, hand, board, pot, min, max, rabbit } = game;
+  const { me, turn, messages, hand, board, pot, min, max, rabbit, runout } = game;
   const players = game.players.filter(p => !p.spectator);
   const spectators = game.players.filter(p => p.spectator);
   const toss = (target: number) => {
@@ -643,7 +708,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       <section>
         <div className="stakes">{tournament ? t('Турнир') : t('Холдем')} · {game.bigBlind / 2} / {game.bigBlind} <span className="host">{t('Ведущий · ')}{host ? t('ты') : player(game.host)?.name}</span><span>{hand ? (lang === 'ru' ? '№' : '#') + hand : players.length + ' / 6'}</span></div>
         <div className="arena" onPointerDown={() => setPanel(null)}>
-        <div className="felt" data-aim={aim?.kind} data-showdown={tv ? winningBoard.size > 0 : undefined}>
+        {tv && runout ? <TvRunout game={game} odds={tvOdds} /> : <div className="felt" data-aim={aim?.kind} data-showdown={tv ? winningBoard.size > 0 : undefined}>
           {tv ? <div className="tvCenter">
             {hand > 0 ? <>
               <div className="tvPot">
@@ -681,11 +746,13 @@ export default function Club({ tv = false }: { tv?: boolean }) {
             const message = speech.find(item => item.from === p.id);
             const spectator = !p.stack && (idle || !p.cards.length);
             const badge = p.away ? t('Отошёл') : p.sittingOut && (idle || !p.cards.length) ? t('На паузе') : spectator ? t('Зритель') : !idle && !p.cards.length ? t('Со следующей раздачи') : idle ? '' : p.folded ? t('Пас') :
-              lastMove && (lastMove.street === board.length || lastMove.kind === 'allin') ? describe(lastMove, lang) : '';
+              lastMove && (lastMove.street === board.length || lastMove.kind === 'allin') ?
+                tv && lastMove.kind === 'allin' ? t('ALL IN') : describe(lastMove, lang) : '';
             return <Seat key={p.id} id={'seat' + p.id} className="seat"
             data-pos={position} data-lower={position === 0 || position === 1 || position === 5}
             data-speaking={Boolean(message)} title={message?.text} data-won={Boolean(payout)} data-active={turn === p.id}
-            data-folded={tv ? !idle && p.folded : undefined} disabled={tv ? undefined : !aim || p.id === me}
+            data-folded={tv ? !idle && p.folded : undefined}
+            disabled={tv ? undefined : !aim || p.id === me}
             onClick={tv ? undefined : () => toss(p.id)}>
             <Cards key={hand} cards={p.cards} shown={p.id === me ? p.shown : 0} best={tvBest?.length ? new Set(tvBest) : undefined} />
             {!tv && <b className="avatar">{payout ? '♛' : faces[p.id % 6]}</b>}
@@ -705,14 +772,14 @@ export default function Club({ tv = false }: { tv?: boolean }) {
               <Chips stack={p.bet} bets={game.events.filter(e => e.from === p.id && e.hand === hand &&
                 e.street === board.length && e.amount > 0 && e.kind !== 'credit' && e.kind !== 'win')} />
               <span key={p.bet} className="betInfo">
-                {p.away ? <span className="betAction">{t('Отошёл')}</span> : lastMove && <span className="betAction">{actionLabels[lang][lastMove.kind]}</span>}
+                {p.away ? <span className="betAction">{t('Отошёл')}</span> : lastMove && <span className="betAction">{tv && lastMove.kind === 'allin' ? t('ALL IN') : actionLabels[lang][lastMove.kind]}</span>}
                 {p.bet}
               </span>
             </small> : badge && <small key={'move'+lastMove?.id} data-kind={lastMove?.kind}>{badge}</small>}
             {message && <span key={'speech' + message.id} className="speechBubble" data-message={message.id}><span className="speechText"><span className="speechName">{message.name}: </span>{message.text}</span></span>}
           </Seat>;
           })}
-        </div>
+        </div>}
         </div>
         {(game.pots.length > 1 || game.refund > 0) && <div className="split">
           {game.pots.map((value, i) => <span key={i}>{i ? t('Побочный ') + i : t('Основной')} · {value}</span>)}
@@ -788,7 +855,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       {game.champion && <strong>{t('🏆 Победа в турнире · ')}{game.champion}</strong>}
       {turn >= 0 && <div className="turn"><b>{t('Ходит ')}{player(turn)?.name}</b>
         {game.seconds > 0 && <span>{game.seconds}{t(' с')}</span>}</div>}
-      {turn === -2 && <strong>{t('Ждём ведущего · ')}{next}</strong>}
+      {runout ? <strong>{t('Победа хотя бы в одном банке / только делёж')}</strong> : turn === -2 && <strong>{t('Ждём ведущего · ')}{next}</strong>}
       {idle && game.winners.length > 0 && <button className="won" onClick={() => setPanel('results')}>{t('Итоги ↗')}</button>}
     </footer> : <div className="controls" aria-label={t('Управление игрой')}>
       {notice}
@@ -811,6 +878,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       {turn < 0 ? <>
           <div className="dealRow">
             {game.champion ? <strong>{t('🏆 Победа в турнире · ')}{game.champion}</strong> :
+              runout ? <strong>{t('Олл-ин · вскрытие')}</strong> :
               idle && host && !tournament && busted.length > 0 && !canDeal ? <button className="gold" onClick={() => setPanel('settings')}>{t('Пополнить стек')}</button> :
               idle && players.length === 1 ? share :
               idle && !canDeal ? <span>{t('Нужны два игрока с фишками без паузы')}</span> :

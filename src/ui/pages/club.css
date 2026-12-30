@@ -806,6 +806,172 @@
 }
 .club.tv .tvPot strong { margin-inline-start: .2em; color: var(--gold); font-size: 1.28em; font-variant-numeric: tabular-nums; }
 .club.tv .tvPot .towers { margin: 0 0 2px; }
+.club.tv .tvRunout {
+  position: absolute; inset: 3px 0; isolation: isolate; overflow: auto; container: runout / size;
+  border: 1px solid #a48a554f; border-radius: clamp(12px,2vw,28px);
+  background: radial-gradient(ellipse at 50% 49%, #173c2e 0%, #091d19 53%, #040c0b 92%);
+  box-shadow: inset 0 0 65px #020b08, 0 10px 24px #020a08b8;
+}
+.club.tv .tvRunout::before, .club.tv .tvRunout::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+}
+.club.tv .tvRunout::before {
+  background:
+    conic-gradient(from 147deg at 12% -4%, transparent, #f8c88022 13deg, #f8c88008 33deg, transparent 47deg),
+    conic-gradient(from 178deg at 90% -4%, transparent, #65ffe92a 20deg, #5ff1de08 31deg, transparent 43deg),
+    radial-gradient(ellipse at 15% 49%, #53382082, transparent 40%),
+    radial-gradient(ellipse at 85% 50%, #13685e68, transparent 42%);
+}
+.club.tv .tvRunout::after {
+  inset: clamp(5px,.95cqw,14px); border: 1px solid #c5a87235; box-shadow: inset 0 0 0 3px #01120c4d;
+  background: radial-gradient(circle at 8% 39%, #edbd6f9c 1px, transparent 2px),
+    radial-gradient(circle at 16% 25%, #f7e3b65e 1px, transparent 2px),
+    radial-gradient(circle at 24% 77%, #f2c47b76 1px, transparent 2px),
+    radial-gradient(circle at 75% 19%, #a9e3ce60 1px, transparent 2px),
+    radial-gradient(circle at 88% 55%, #99f5deb8 1px, transparent 2px),
+    radial-gradient(circle at 93% 36%, #e8faf671 1px, transparent 2px);
+}
+.club.tv .runoutLayout {
+  --runout-gap: clamp(6px,1.3cqw,22px);
+  box-sizing: border-box; display: grid; align-content: center; justify-items: center;
+  grid-template: 'intro' 'board' 'lineup' / minmax(0,1fr);
+  min-height: 100%; gap: clamp(9px,2.3cqh,26px) var(--runout-gap);
+  padding: clamp(9px,2.7cqh,30px) clamp(10px,3cqw,50px);
+}
+.club.tv .runoutIntro { grid-area: intro; display: grid; justify-items: center; gap: clamp(4px,1cqh,12px); }
+.club.tv .runoutIntro h1 {
+  padding-inline: .12em .22em; margin: 0; color: #f4d28a;
+  font: italic 800 clamp(44px,min(15cqw,19cqh),178px)/.86 Baskerville,Georgia,serif;
+  letter-spacing: -.07em; white-space: nowrap;
+  background: linear-gradient(168deg,#a86734 0%,#ffe8ac 30%,#bb8848 49%,#fdf1c1 53%,#bc8648 81%,#935736 100%);
+  background-clip: text; -webkit-text-fill-color: transparent; -webkit-text-stroke: .008em #eac57b;
+  filter: drop-shadow(0 .035em 0 #53321d) drop-shadow(0 .075em .13em #0007);
+}
+.club.tv .runoutBank {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .45em;
+  color: #d7cdaf; font-size: clamp(11px,min(3.9cqw,2.55cqh),26px); font-variant-numeric: tabular-nums;
+}
+.club.tv .runoutBank b { color: #fff0c8; font: 700 1.24em/1.1 'Avenir Next','Trebuchet MS',sans-serif; }
+.club.tv .runoutBoard {
+  --runout-card: clamp(25px,min(14cqw,16cqh),145px);
+  grid-area: board; min-width: 0; display: grid; justify-items: center; align-self: center; gap: clamp(5px,1cqh,13px);
+}
+.club.tv .runoutStreet {
+  display: flex; align-items: center; gap: .8em; color: #e9dcb6;
+  font-size: clamp(10px,min(3.4cqw,2.15cqh),19px); font-weight: 700; letter-spacing: .23em; text-transform: uppercase;
+}
+.club.tv .runoutStreet::before, .club.tv .runoutStreet::after {
+  content: ''; width: clamp(15px,3cqw,68px); height: 1px; background: linear-gradient(90deg,transparent,#cfa967);
+}
+.club.tv .runoutStreet::after { scale: -1 1; }
+.club.tv .runoutBoard .cards { gap: clamp(3px,.9cqw,14px); }
+.club.tv .runoutBoard :is(.cards svg,.boardSlot) { width: var(--runout-card); }
+.club.tv .runoutBoard .cards svg { filter: drop-shadow(0 5px 8px #0009); }
+.club.tv .runoutBoard .boardSlot {
+  display: grid; align-items: center; justify-items: center; aspect-ratio: 5 / 7; border-radius: 9%;
+  border: 1px solid #aaa78154; background: #091a16ab; box-shadow: inset 0 0 18px #02110cc2;
+}
+.club.tv .runoutBoard .boardSlot::before {
+  content: '♦'; color: #e5bf6952; font: clamp(14px,4cqh,44px)/1 Baskerville,Georgia,serif;
+}
+.club.tv .runoutBoard .boardSlot:nth-child(1 of .boardSlot) {
+  border-color: #e9be77; background: radial-gradient(ellipse,#63563756,#101d16);
+  box-shadow: 0 0 clamp(9px,4cqh,42px) #edba6d47, inset 0 0 24px #e6a95922;
+}
+.club.tv .runoutBoard .boardSlot:nth-child(1 of .boardSlot)::before { color: #ffe4a3; text-shadow: 0 0 18px #ffc260; }
+.club.tv .runoutBoard[data-street='4'] .boardSlot {
+  outline: 1px solid #ffc6787d; outline-offset: 3px;
+  background: radial-gradient(ellipse,#9366327d,#14271d 82%);
+}
+.club.tv .runoutLineup {
+  grid-area: lineup; display: grid; grid-template-columns: repeat(var(--contenders,2),minmax(0,1fr));
+  gap: var(--runout-gap); justify-content: center; width: min(100%,1300px);
+}
+.club.tv .runoutLineup[data-count='3'] { --contenders: 3; }
+.club.tv .runoutLineup[data-count='4'] { --contenders: 4; }
+.club.tv .runoutLineup[data-count='5'] { --contenders: 5; }
+.club.tv .runoutLineup[data-count='6'] { --contenders: 6; }
+.club.tv .runoutContender {
+  --accent: #ffda92;
+  --tint: #64401f70;
+  --pocket-card: clamp(21px,min(9cqw,9.3cqh),90px);
+  box-sizing: border-box; width: 100%; min-width: 0; display: grid; align-content: center; justify-items: center;
+  grid-template: 'cards' 'name' 'win' 'bar' 'split' / minmax(0,1fr);
+  gap: clamp(3px,.8cqh,9px); padding: clamp(6px,1.5cqh,18px) clamp(5px,1.4cqw,19px);
+  border: 1px solid #c9ab7d4d; border-block-start-color: var(--accent); border-radius: clamp(7px,1.4cqw,17px);
+  background: linear-gradient(160deg,var(--tint),#071a17 66%); box-shadow: 0 8px 22px #0006;
+}
+.club.tv .runoutContender:nth-child(even) { --accent: #9af4de; --tint: #16756673; }
+.club.tv .runoutContender .cards { grid-area: cards; gap: 1px; padding: .12em .3em .24em; }
+.club.tv .runoutContender .cards svg { width: var(--pocket-card); }
+.club.tv .runoutContender .piece:first-child { rotate: -8deg; }
+.club.tv .runoutContender .piece:last-child { rotate: 8deg; }
+.club.tv .runoutPlayer {
+  grid-area: name; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-align: center; color: #f7f1df; font-size: clamp(12px,min(4cqw,3cqh),28px); font-weight: 700; line-height: 1.15;
+}
+.club.tv .runoutWin { grid-area: win; display: grid; justify-items: center; color: var(--accent); line-height: 1.05; }
+.club.tv .runoutWin strong {
+  white-space: nowrap; font: 700 clamp(20px,min(6.7cqw,6.6cqh),72px)/1 'Avenir Next','Trebuchet MS',sans-serif;
+  font-variant-numeric: tabular-nums; letter-spacing: -.06em;
+}
+.club.tv .runoutWin span, .club.tv .runoutSplit {
+  color: #e2d9be; white-space: nowrap; font-size: clamp(9px,min(2.7cqw,1.9cqh),17px); line-height: 1.15;
+}
+.club.tv .runoutBar {
+  grid-area: bar; overflow: hidden; width: 100%; height: clamp(3px,.8cqh,8px); background: #789a8d39; border-radius: 50px;
+}
+.club.tv .runoutBar i {
+  display: block; height: 100%; background: linear-gradient(90deg,#ffeedc76,var(--accent)); transform-origin: left center;
+}
+.club.tv .runoutSplit { grid-area: split; display: flex; gap: .4em; align-items: baseline; }
+.club.tv .runoutSplit b { color: #f2ecd9; font-variant-numeric: tabular-nums; }
+.club.tv[data-motion=true] .runoutLayout { animation: runoutEntry .65s cubic-bezier(.16,.76,.26,1) both; }
+.club.tv[data-motion=true] .runoutContender { animation: runoutEntry .55s .12s both; }
+.club.tv[data-motion=true] .runoutContender:nth-child(even) { animation-delay: .22s; }
+.club.tv[data-motion=true] .runoutStreet { animation: tablePop .4s both; }
+.club.tv[data-motion=true] .runoutBoard .piece { animation-name: runoutReveal; }
+.club.tv[data-motion=true] .runoutBoard .boardSlot:nth-child(1 of .boardSlot) { animation: runoutPulse 1.8s ease-in-out infinite alternate; }
+.club.tv[data-motion=true] .runoutBoard[data-street='4'] .boardSlot { animation-duration: 1.15s; }
+.club.tv[data-motion=true] .runoutBar i { transition: transform .66s cubic-bezier(.2,.8,.25,1); }
+@keyframes runoutEntry {
+  from { opacity: .15; transform: translateY(12px) scale(.98); filter: brightness(.7); }
+}
+@keyframes runoutReveal {
+  from { opacity: .2; transform: perspective(580px) rotateY(-100deg) translateY(-13px); }
+  68% { transform: perspective(580px) rotateY(8deg); filter: brightness(1.3) drop-shadow(0 0 14px #ffe0a18a); }
+}
+@keyframes runoutPulse {
+  to { box-shadow: 0 0 clamp(14px,6cqh,54px) #f7bd607a, inset 0 0 24px #f4ca7c4a; }
+}
+@container runout (min-width: 850px) {
+  .club.tv .runoutLayout[data-duel=true] { grid-template: 'intro intro intro' 'left board right' / minmax(0,1fr) minmax(0,2.45fr) minmax(0,1fr); }
+  .club.tv .runoutLayout[data-duel=true] .runoutBoard { --runout-card: clamp(34px,min(9cqw,18cqh),160px); }
+  .club.tv .runoutLayout[data-duel=true] .runoutLineup { display: contents; }
+  .club.tv .runoutLayout[data-duel=true] .runoutContender { --pocket-card: clamp(30px,min(7.5cqw,15cqh),135px); align-self: center; }
+  .club.tv .runoutLayout[data-duel=true] .runoutContender:first-child { grid-area: left; }
+  .club.tv .runoutLayout[data-duel=true] .runoutContender:last-child { grid-area: right; }
+}
+@container runout (max-width: 649px) {
+  .club.tv .runoutLayout { gap: clamp(10px,2.6cqh,23px) var(--runout-gap); }
+  .club.tv .runoutIntro h1 { font-size: clamp(44px,21cqw,105px); }
+  .club.tv .runoutLineup[data-count] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .club.tv .runoutContender:last-child:nth-child(odd) { grid-column: 1 / -1; width: calc((100% - var(--runout-gap)) / 2); justify-self: center; }
+  .club.tv .runoutLayout[data-duel=true] .runoutContender { --pocket-card: clamp(26px,min(13cqw,15cqh),68px); }
+  .club.tv .runoutLayout[data-duel=false] .runoutContender {
+    --pocket-card: clamp(15px,6.5cqw,33px);
+    grid-template: 'cards name' 'cards win' 'cards bar' 'cards split' / auto minmax(0,1fr);
+    column-gap: 4px; padding-inline: clamp(4px,1.6cqw,10px);
+  }
+  .club.tv .runoutLayout[data-duel=false] .runoutContender .cards { align-self: center; padding-inline: .15em; }
+}
+@container runout (max-height: 420px) {
+  .club.tv .runoutLayout { gap: clamp(4px,1.4cqh,10px) var(--runout-gap); padding-block: 8px; }
+  .club.tv .runoutIntro h1 { font-size: clamp(30px,17cqh,70px); }
+  .club.tv .runoutContender { gap: 3px; padding-block: 4px; }
+  .club.tv .runoutBoard { --runout-card: clamp(20px,min(13cqw,14cqh),54px); }
+  .club.tv .runoutWin strong { font-size: clamp(19px,6.6cqh,32px); }
+}
 .club.tv .tvOutcome {
   top: calc(100% + clamp(5px,1.35cqh,18px)); width: max-content; max-width: min(78cqw,1000px);
   display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(4px,.75cqw,12px); z-index: 3;
