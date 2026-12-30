@@ -1212,3 +1212,106 @@
 @media (max-width: 520px) {
   .club.tv .tvLive > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+.club.tv .tvStatus .eveningLink {
+  display: inline-flex; align-items: center; gap: .42em; border-color: #e4c79269; background: #d6aa5920;
+}
+.club.tv .eveningLink small { border-inline-start: 1px solid #d6aa5954; padding-inline-start: .65em; color: #ded8c4; }
+.club.tv .eveningLink small b { color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.club.tv .tvEveningStats[open] {
+  position: fixed; inset: 0; width: min(1410px,calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: auto;
+  border: 1px solid #d6aa597d; border-radius: clamp(14px,2.4vw,36px); color: #faedce;
+  background: radial-gradient(ellipse at 71% 0%,#1d5143 0%,transparent 62%),#0a1d17;
+  box-shadow: inset 0 0 0 4px #dca35a12,0 24px 75px #020906a3;
+}
+.club.tv .tvEveningStats::backdrop { background: #020c0bd6; }
+.club.tv .eveningHeader {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: clamp(10px,min(2vw,2.1dvh),29px) clamp(10px,2.5vw,36px);
+  border-color: #d6aa5954; background: linear-gradient(119deg,#42452ac7,#0b241977);
+}
+.club.tv .eveningHeader h2 { color: #ffdda0; font: italic 700 clamp(25px,min(4.4vw,6.1dvh),67px)/.98 Baskerville,Georgia,serif; }
+.club.tv .eveningHeader p { margin-top: .32em; color: #dfd6b8; font-size: clamp(11px,min(1.35vw,2.2dvh),19px); }
+.club.tv .eveningHeader p b { margin-inline-start: .45em; color: #ffdda0; font-variant-numeric: tabular-nums; }
+.club.tv .eveningBody { padding: clamp(9px,min(2.15vw,1.65dvh),30px); }
+.club.tv .eveningMetrics {
+  display: grid; grid-template: 'leader pot hand' 'leader series hand' / minmax(0,1.05fr) minmax(0,.66fr) minmax(0,1.08fr);
+  gap: clamp(6px,1.2vw,18px);
+}
+.club.tv .eveningMetrics > div {
+  position: relative; min-width: 0; display: grid; align-content: center; gap: clamp(3px,.62vw,10px);
+  padding: clamp(9px,min(1.7vw,1.8dvh),26px); border: 1px solid #debd774d; border-block-start-color: #e9c985a6;
+  border-radius: clamp(7px,1.2vw,17px); background: linear-gradient(145deg,#294036,#101f1a 72%);
+}
+.club.tv .eveningMetrics p {
+  color: #ecd39e; font-size: clamp(10px,1.23vw,17px); font-weight: 700; line-height: 1.18;
+  text-transform: uppercase; letter-spacing: .11em;
+}
+.club.tv .eveningMetrics b { color: #ffe0a2; font-size: clamp(22px,3.55vw,61px); line-height: .96; font-variant-numeric: tabular-nums; }
+.club.tv .eveningMetrics span:not(.piece) { color: #e0d9c2; font-size: clamp(10px,1.3vw,18px); }
+.club.tv .eveningMetrics :is(.eveningSeries,.eveningHand) > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.club.tv .eveningMetrics .eveningLeader {
+  grid-area: leader; isolation: isolate; overflow: hidden; border-color: #f0c77a9c;
+  background: radial-gradient(ellipse at 77% 18%,#8d633d91,transparent 71%),linear-gradient(140deg,#5b4b28,#162b20 78%);
+  box-shadow: inset 0 0 0 3px #ffd38315;
+}
+.club.tv .eveningLeader::before {
+  content: '♠'; position: absolute; z-index: -1; right: .04em; bottom: -.18em;
+  color: #ffd18a16; font: clamp(92px,17vw,282px)/1 Baskerville,Georgia,serif;
+}
+.club.tv .eveningLeader strong {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+  color: #fff3d4; font: italic 700 clamp(24px,4.3vw,69px)/.99 Baskerville,Georgia,serif;
+}
+.club.tv .eveningLeader b { letter-spacing: -.05em; text-shadow: 0 0 .45em #ffc87355; }
+.club.tv .eveningPot { grid-area: pot; }
+.club.tv .eveningSeries { grid-area: series; }
+.club.tv .eveningMetrics .eveningHand {
+  grid-area: hand; border-block-start-color: #8ee6ce9c;
+  background: radial-gradient(ellipse at 48% 26%,#1a674e80,transparent 74%),linear-gradient(135deg,#203f35,#0f251f);
+}
+.club.tv .eveningHand .cards { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: clamp(2px,.55vw,9px); width: min(100%,520px,53dvh); margin-block: 4px; }
+.club.tv .eveningHand .cards svg { width: 100%; }
+.club.tv .eveningHand strong { color: #fdf2d8; font-size: clamp(13px,1.85vw,27px); line-height: 1.12; }
+.club.tv .eveningStandings {
+  width: 100%; table-layout: fixed; border-collapse: collapse; margin-block: clamp(10px,min(1.8vw,2dvh),25px) 7px;
+  color: #f5ead0; font-size: clamp(12px,min(1.65vw,2.65dvh),23px); line-height: 1.18; font-variant-numeric: tabular-nums;
+}
+.club.tv .eveningStandings th, .club.tv .eveningStandings td {
+  padding: clamp(4px,min(.8vw,.9dvh),11px) clamp(3px,.95vw,14px); border-block-end: 1px solid #e6d4a72b; text-align: end;
+}
+.club.tv .eveningStandings thead th { color: #b7cfc2; font-size: .79em; line-height: 1.15; }
+.club.tv .eveningStandings th:first-child { width: clamp(25px,5vw,66px); }
+.club.tv .eveningStandings th:nth-child(n+3) { width: clamp(50px,14vw,166px); }
+.club.tv .eveningStandings td:first-child, .club.tv .eveningStandings th:first-child { text-align: center; color: #e7c68b; }
+.club.tv .eveningStandings th:nth-child(2) { white-space: nowrap; text-align: start; overflow: hidden; text-overflow: ellipsis; }
+.club.tv .eveningStandings td { overflow-wrap: anywhere; }
+.club.tv .eveningStandings tbody tr:nth-child(even) { background: #e3fff407; }
+.club.tv .eveningStandings tbody tr[data-leader=true] { color: #ffe0a2; background: #d6aa591e; }
+.club.tv .eveningStandings td[data-positive=true] { color: #99ead3; }
+.club.tv .eveningBody .eveningNotes { color: #c1d0c4; font-size: clamp(10px,1.1vw,15px); line-height: 1.36; }
+.club.tv .eveningBody .eveningEmpty {
+  padding: clamp(38px,12dvh,136px) 10px; text-align: center; color: #e6d4a7;
+  font: italic 600 clamp(21px,3.2vw,47px)/1.16 Baskerville,Georgia,serif;
+}
+@media (max-width: 700px) {
+  .club.tv .tvEveningStats[open] { width: calc(100% - 14px); max-height: calc(100dvh - 14px); }
+  .club.tv .eveningMetrics { grid-template: 'leader leader' 'pot series' 'hand hand' / minmax(0,1fr) minmax(0,1fr); }
+  .club.tv .eveningMetrics .eveningHand .cards { width: min(100%,225px); }
+  .club.tv .eveningStandings th:nth-child(n+3) { width: clamp(45px,15vw,87px); }
+  .club.tv .eveningLink small { display: none; }
+}
+@media (min-width: 701px) and (max-height: 480px) {
+  .club.tv .eveningHeader, .club.tv .eveningBody { padding-block: 6px; }
+  .club.tv .eveningHeader h2 { font-size: 28px; }
+  .club.tv .eveningMetrics {
+    grid-template: 'leader pot series hand' / minmax(0,1fr) minmax(0,.82fr) minmax(0,.78fr) minmax(0,1.22fr);
+  }
+  .club.tv .eveningMetrics > div { gap: 3px; padding: 7px 10px; }
+  .club.tv .eveningMetrics b { font-size: 22px; }
+  .club.tv .eveningLeader strong { font-size: clamp(22px,3.3vw,30px); }
+  .club.tv .eveningHand strong { font-size: 13px; }
+  .club.tv .eveningHand .cards { width: min(100%,36dvh); margin-block: 0; }
+  .club.tv .eveningStandings { margin-block: 6px 4px; }
+  .club.tv .eveningStandings :is(th,td) { padding-block: 3px; }
+  .club.tv .eveningBody .eveningNotes { line-height: 1.2; }
+}

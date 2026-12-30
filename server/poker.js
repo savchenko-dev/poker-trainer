@@ -51,6 +51,58 @@ function score(cards) {
   return best;
 }
 
+function bestPublicFive(cards) {
+  if (cards.length === 5) return { cards, value: scoreFive(cards) };
+  let best = { cards: [], value: -1 };
+  for (let i = 0; i < cards.length; i++) {
+    const candidate = bestPublicFive(cards.filter((_, n) => n !== i));
+    if (candidate.value > best.value) best = candidate;
+  }
+  return best;
+}
+
+function recordPublicHand(r, p) {
+  if (!p.shown) return;
+  const known = [...r.board, ...p.cards.filter((_, i) => p.shown & (1 << i))];
+  if (known.length < 5) return;
+  const best = bestPublicFive(known);
+  if (best.value > (r.stats.bestHand?.value ?? -1)) r.stats.bestHand = { ...best, id: p.id, name: p.name, hand: r.hand };
+}
+
+function recordResults(r) {
+  const stats = r.stats;
+  stats.hands++;
+  const payouts = r.winners.filter(w => w.amount > 0);
+  const amount = payouts.reduce((sum, w) => sum + w.amount, 0);
+  if (amount > (stats.recordPot?.amount ?? 0)) stats.recordPot = { amount, hand: r.hand };
+  const paid = new Set(payouts.map(w => w.id));
+  for (const p of r.players) {
+    if (!p.cards.length) continue;
+    p.hands++;
+    if (paid.has(p.id)) p.wins++;
+    p.streak = paid.size === 1 && paid.has(p.id) ? p.streak + 1 : 0;
+    if (p.streak > (stats.bestStreak?.count ?? 0)) stats.bestStreak = { id: p.id, name: p.name, count: p.streak };
+    recordPublicHand(r, p);
+  }
+}
+
+function eveningStats(r) {
+  const { hands, recordPot, bestHand, bestStreak } = r.stats;
+  const entries = r.players.filter(p => p.hands > 0).map(p => {
+    const stack = p.forfeited ? 0 : p.stack + p.paid;
+    return { id: p.id, name: p.name, stack, net: r.mode === 'cash' ? stack - p.buyIn : null, wins: p.wins };
+  });
+  const standing = p => p.net ?? p.stack;
+  entries.sort((a, b) => standing(b) - standing(a) || b.wins - a.wins || a.id - b.id);
+  let rank = 0;
+  const standings = entries.map((p, i) => {
+    if (!i || standing(p) !== standing(entries[i - 1])) rank = i + 1;
+    return { ...p, rank };
+  });
+  return { hands, recordPot, bestStreak, standings,
+    bestHand: bestHand && { id: bestHand.id, name: bestHand.name, hand: bestHand.hand, cards: bestHand.cards } };
+}
+
 function pay(p, amount) {
   const paid = Math.min(amount, p.stack);
   p.stack -= paid;
@@ -80,7 +132,10 @@ function seatWaiting(r) {
   const waiting = queue.slice(0, available);
   for (const p of waiting) {
     p.spectator = false;
-    p.stack ??= 1000;
+    if (p.stack == null) {
+      p.stack = 1000;
+      p.buyIn = p.stack;
+    }
   }
   if (waiting.length) r.version++;
   transferHost(r);
@@ -139,6 +194,7 @@ function finish(r) {
     return { id, name: p.name, amount, cards: r.showdown ? p.cards : [] };
   });
   r.result = r.winners.map(({ name, amount }) => `${name}: +${amount}`).join(', ');
+  recordResults(r);
   updateChampion(r);
   r.players.forEach(p => { p.bet = 0; p.paid = 0; });
   r.turn = -1;
@@ -339,6 +395,7 @@ function view(r, me) {
     seconds: r.turn === -1 || r.deadline == null ? 0 : Math.max(0, Math.ceil((r.deadline - Date.now()) / 1000)),
     board: r.board, rabbit: r.rabbit, canRabbit: Boolean(me && canRabbit(r, me)), pot: r.players.reduce((sum, p) => sum + p.paid, 0),
     ...(r.turn === me?.id ? limits(r, me) : { call: 0, min: 0, max: 0 }),
+    ...(!me && { stats: eveningStats(r) }),
     result: r.result, winners: r.winners, messages: r.messages, throwables, canWatch: true,
   };
 }
@@ -370,7 +427,7 @@ function addPlayer(r, token, name) {
     }
   } else {
     r.players.push({ id: ++r.seat, token, name: name.trim(), stack: null, spectator: true, bet: 0, paid: 0,
-      cards: [], shown: 0, folded: true, sittingOut: false, activeAt: Date.now(), visibleAt: Date.now() });
+      buyIn: 0, hands: 0, wins: 0, streak: 0, cards: [], shown: 0, folded: true, sittingOut: false, activeAt: Date.now(), visibleAt: Date.now() });
   }
   seatWaiting(r);
 }
@@ -396,6 +453,7 @@ export function poker(body) {
     r = { room: code, players: [], version: 0, hand: 0, seat: -1, dealer: -1, turn: -1,
       host: -1, sb: -1, bb: -1, bigBlind: 10, mode, champion: null, board: [], rabbit: [], result: '', winners: [], messages: [], messageId: 0,
       events: [], eventId: 0, deadline: null, runoutAt: null, seen: Date.now() };
+    r.stats = { hands: 0, recordPot: null, bestHand: null, bestStreak: null };
     const error = addPlayer(r, token, name);
     if (error) return error;
     touch(r.players[0], action, body);
@@ -476,6 +534,7 @@ export function poker(body) {
           return fail('Недопустимое пополнение');
         }
         recipient.stack = amount;
+        recipient.buyIn += amount;
         event(r, recipient, 'credit', amount);
         r.version++;
         return view(r, p);
@@ -486,6 +545,7 @@ export function poker(body) {
     } else if (action === 'reveal') {
       if (r.turn !== -1 || p.hideOwnCards || p.cards.length !== 2 || ![1, 2, 3].includes(mask)) return fail('Карты недоступны');
       p.shown |= mask;
+      recordPublicHand(r, p);
       const winner = r.winners.find(w => w.id === p.id);
       if (winner && p.shown === 3) {
         winner.cards = p.cards;

@@ -12,6 +12,13 @@ import { ClubAudio, readClubMute } from './clubAudio';
 import './club.css';
 
 const num = z.number(), str = z.string();
+const eveningStats = z.object({
+  hands: num,
+  recordPot: z.object({ amount: num, hand: num }).nullable(),
+  bestHand: z.object({ id: num, name: str, hand: num, cards: str.array().length(5) }).nullable(),
+  bestStreak: z.object({ id: num, name: str, count: num }).nullable(),
+  standings: z.object({ id: num, name: str, rank: num, stack: num, net: num.nullable(), wins: num }).array(),
+});
 const table = z.object({
   room: str, me: num.nullable(), version: num, hand: num, dealer: num, turn: num, seconds: num,
   rabbit: str.array().default([]), canRabbit: z.boolean().default(false),
@@ -24,6 +31,7 @@ const table = z.object({
   throwables: str.array().default(['🍅', '❄️']),
   canWatch: z.boolean().optional(),
   runout: z.object({ contenders: num.array().array() }).nullish(),
+  stats: eveningStats.optional(),
 });
 type Game = z.infer<typeof table>;
 type Message = Game['messages'][number];
@@ -408,12 +416,85 @@ function TvShotClock({ seconds }: { seconds: number }) {
   </span>;
 }
 
+function TvEveningStats({ stats, tournament, close }: {
+  stats: z.infer<typeof eveningStats>; tournament: boolean; close: () => void;
+}) {
+  const { lang } = useLang();
+  const t = clubText(lang);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const { hands, recordPot, bestHand, bestStreak, standings } = stats;
+  const leaders = standings.filter(p => p.rank === 1);
+  const leader = leaders[0];
+  const leaderNames = leaders.slice(0, 2).map(p => p.name).join(' · ') + (leaders.length > 2 ? ` +${leaders.length - 2}` : '');
+  const number = new Intl.NumberFormat(lang);
+  const signed = new Intl.NumberFormat(lang, { signDisplay: 'exceptZero' });
+  const handNumber = (hand: number) => t('Раздача №') + number.format(hand);
+  const combo = bestHand ? currentHand(bestHand.cards, [], lang) : undefined;
+  useLayoutEffect(() => {
+    const panel = dialog.current;
+    panel?.showModal();
+    return () => panel?.close();
+  }, []);
+  return <dialog ref={dialog} className="tvEveningStats" aria-labelledby="eveningTitle" onCancel={event => {
+    event.preventDefault();
+    close();
+  }}>
+    <div className="panelTop eveningHeader">
+      <div>
+        <h2 id="eveningTitle">{t('Статистика вечера')}</h2>
+        <p>{t('Сыграно раздач')} <b>{number.format(hands)}</b></p>
+      </div>
+      <button type="button" className="closeGuide" aria-label={t('Закрыть')} onClick={close} />
+    </div>
+    <div className="panelBody eveningBody">
+      {leader ? <>
+        <div className="eveningMetrics">
+          <div className="eveningLeader">
+            <p>{t(leaders.length > 1 ? 'Лидеры вечера' : 'Лидер вечера')}</p>
+            <strong title={leaders.map(p => p.name).join(' · ')}>{leaderNames}</strong>
+            <b>{leader.net === null ? number.format(leader.stack) : signed.format(leader.net)} ♦</b>
+            <span>{t(tournament ? 'Фишки' : 'Чистый итог')}</span>
+          </div>
+          <div className="eveningPot">
+            <p>{t('Рекорд банка')}</p>
+            <b>{recordPot ? `${number.format(recordPot.amount)} ♦` : '—'}</b>
+            {recordPot && <span>{handNumber(recordPot.hand)}</span>}
+          </div>
+          <div className="eveningSeries">
+            <p>{t('Лучшая серия побед')}</p>
+            <b>{bestStreak ? `×${number.format(bestStreak.count)}` : '—'}</b>
+            {bestStreak && <span title={bestStreak.name}>{bestStreak.name}</span>}
+          </div>
+          <div className="eveningHand">
+            <p>{t('Лучшая открытая рука')}</p>
+            {bestHand && combo ? <>
+              <Cards cards={combo.best} />
+              <strong>{combo.title}</strong>
+              <span title={bestHand.name}>{bestHand.name} · {handNumber(bestHand.hand)}</span>
+            </> : <span>{t('Пока без открытой комбинации')}</span>}
+          </div>
+        </div>
+        <table className="eveningStandings" aria-label={t('Таблица вечера')}>
+          <thead><tr><th scope="col">#</th><th scope="col">{t('Игрок')}</th><th scope="col">{t('Фишки')}</th>
+            {!tournament && <th scope="col">{t('Чистый итог')}</th>}<th scope="col">{t('Победы')}</th></tr></thead>
+          <tbody>{standings.map(p => <tr key={p.id} data-leader={p.rank === 1}>
+            <td>{p.rank}</td><th scope="row" title={p.name}>{p.name}</th><td>{number.format(p.stack)}</td>
+            {!tournament && <td data-positive={(p.net ?? 0) > 0}>{signed.format(p.net ?? 0)}</td>}<td>{number.format(p.wins)}</td>
+          </tr>)}</tbody>
+        </table>
+        <p className="eveningNotes">{t('Фишки обновляются после выплат. Победы включают делёж банка. В серию идут только единоличные победы подряд.')}
+          {!tournament && <> {t('Чистый итог учитывает стартовые фишки и пополнения.')}</>}</p>
+      </> : <p className="eveningEmpty">{t('Статистика появится после первой раздачи')}</p>}
+    </div>
+  </dialog>;
+}
+
 export default function Club({ tv = false }: { tv?: boolean }) {
   const { lang } = useLang();
   const t = clubText(lang);
   const { room } = useParams();
   const [mode, setMode] = useState('cash');
-  const [panel, setPanel] = useState<'guide' | 'settings' | 'results' | 'chat' | null>(null);
+  const [panel, setPanel] = useState<'guide' | 'settings' | 'results' | 'chat' | 'stats' | null>(null);
   const navigate = useNavigate();
   const [game, setGame] = useState<Game>();
   const tvOdds = useRunoutOdds(game, tv);
@@ -846,7 +927,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       </aside>}
     </div>
     </div>
-    <dialog open={panel !== null && panel !== 'chat'} aria-label={panelTitle}>
+    <dialog open={panel !== null && panel !== 'chat' && panel !== 'stats'} aria-label={panelTitle}>
       <h2 className="panelTop">{panelTitle}
         <button className="closeGuide" onClick={() => setPanel(null)} aria-label={t('Закрыть')} />
       </h2>
@@ -882,6 +963,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
       </div> : panel === 'results' ? <RoundResults game={game} /> : panel === 'guide' && guideContent}
       </div>
     </dialog>
+    {tv && game.stats && panel === 'stats' && <TvEveningStats stats={game.stats} tournament={tournament} close={() => setPanel(null)} />}
     {tv ? <footer className="tvStatus">
       {notice}
       {game.champion && <strong>{t('🏆 Победа в турнире · ')}{game.champion}</strong>}
@@ -889,6 +971,10 @@ export default function Club({ tv = false }: { tv?: boolean }) {
         {game.seconds > 0 && <span>{game.seconds}{t(' с')}</span>}</div>}
       {runout ? <strong>{t('Победа хотя бы в одном банке / только делёж')}</strong> : turn === -2 && <strong>{t('Ждём ведущего · ')}{next}</strong>}
       {idle && game.winners.length > 0 && <button className="won" onClick={() => setPanel('results')}>{t('Итоги ↗')}</button>}
+      {game.stats && <button type="button" className="eveningLink" aria-haspopup="dialog" onClick={() => setPanel('stats')}>
+        {t('Статистика')} <span aria-hidden="true">↗</span>
+        {game.stats.recordPot && <small>{t('Рекорд')} <b>{game.stats.recordPot.amount.toLocaleString(lang)} ♦</b></small>}
+      </button>}
     </footer> : <div className="controls" aria-label={t('Управление игрой')}>
       {notice}
       <div className="dockHead">
