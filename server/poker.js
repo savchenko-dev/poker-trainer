@@ -438,7 +438,7 @@ function view(r, me) {
     ...(r.turn === me?.id ? limits(r, me) : { call: 0, min: 0, max: 0 }),
     ...(r.tournamentPlan && { tournamentPlan: viewTournament(r.tournamentPlan, r.champion) }),
     ...(!me && { stats: eveningStats(r) }),
-    result: r.result, winners: r.winners, messages: r.messages, throwables, canWatch: true,
+    result: r.result, showdown: Boolean(r.showdown), winners: r.winners, messages: r.messages, throwables, canWatch: true,
   };
 }
 

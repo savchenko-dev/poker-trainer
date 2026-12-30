@@ -34,6 +34,7 @@ const eveningStats = z.object({
 const table = z.object({
   room: str, me: num.nullable(), version: num, hand: num, dealer: num, turn: num, seconds: num,
   rabbit: str.array().default([]), canRabbit: z.boolean().default(false),
+  showdown: z.boolean().optional(),
   winners: z.object({ id: num, name: str, amount: num, cards: str.array() }).array(),
   mode: z.enum(['cash', 'tournament']).optional(), champion: str.nullish(), bigBlind: num.default(10),
   host: num, sb: num, bb: num, events: actionSchema.array(),
@@ -355,7 +356,7 @@ function animate({ from, name, target, text }: Message, motionEnabled: boolean, 
   }
 }
 
-const speechObstacles = '.seat, .seat .cards, .seat .avatar, .seat .towers, .seat .positions, .seat small, .felt > .cards, .felt > .pot, .felt > img, .felt > b, .tvCenter, .rabbitResult, .chipPacket, .chipLift';
+const speechObstacles = '.seat, .seat .cards, .seat .avatar, .seat .towers, .seat .positions, button.seat .shotClock, .seat small, .felt > .cards, .felt > .pot, .felt > img, .felt > b, .tvCenter, .rabbitResult, .chipPacket, .chipLift';
 
 function positionSpeech(arena: HTMLElement) {
   const bounds = arena.getBoundingClientRect();
@@ -533,8 +534,8 @@ function TvVictory({ winners, board, rabbit, bigBlind }: {
   </div>;
 }
 
-function TvShotClock({ seconds }: { seconds: number }) {
-  return <span className="tvShotClock" data-urgent={seconds <= 5} aria-hidden="true">
+function ShotClock({ seconds }: { seconds: number }) {
+  return <span className="shotClock" data-urgent={seconds <= 5} aria-hidden="true">
     <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" />
       <circle cx="16" cy="16" r="13" pathLength="30" strokeDasharray={Math.min(30, seconds) + ' 30'} /></svg>
     <b>{seconds}</b>
@@ -756,7 +757,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   const [large, setLarge] = useState(() => tv || localStorage.getItem('clubLarge') === 'true');
   const [hideGuide, setHideGuide] = useState(() => tv || localStorage.getItem('clubHideGuide') === 'true');
   const [history, setHistory] = useState(false);
-  useTableMotion(game?.events, motion, tv && game ? { room: game.room, hand: game.hand, street: game.board.length, finished: game.turn === -1 } : undefined);
+  useTableMotion(game?.events, motion, game && { tv, room: game.room, hand: game.hand, street: game.board.length, finished: game.turn === -1 });
   const [aim, setAim] = useState<Throwable>();
   const [raise, setRaise] = useState(0);
   const busy = useRef(false), polling = useRef(false);
@@ -1036,7 +1037,10 @@ export default function Club({ tv = false }: { tv?: boolean }) {
   };
   const guideContent = <HandGuide combo={combo} hole={hole} odds={odds?.key === oddsKey ? odds.values : []} />;
   const winner = game.winners.length === 1 ? game.winners[0] : undefined;
-  const tvWinners = tv && idle ? game.winners.map(w => ({ ...w, combo: currentHand(w.cards, board, lang) })) : [];
+  const showdown = board.length === 5 && (game.showdown ??
+    (game.winners.length > 1 || players.filter(p => !p.folded && p.cards.length === 2).length > 1));
+  const winners = idle && (tv || showdown) ? game.winners.map(w => ({ ...w, combo: currentHand(w.cards, board, lang) })) : [];
+  const boardBest = !tv && winners.length ? new Set(winners.flatMap(w => w.combo.best)) : undefined;
   const panelTitle = panel === 'settings' ? t('Настройки стола') : panel === 'results' ? t('Итоги · №') + hand : t('Комбинации');
   const wager = (hero?.bet ?? 0) + game.call;
   const invalidBet = !Number.isSafeInteger(raise) ? t('Только целые') : raise < min ? t('Мин. ') + min : raise > max ? t('Макс. ') + max : '';
@@ -1120,8 +1124,8 @@ export default function Club({ tv = false }: { tv?: boolean }) {
         </div>
         <div className="arena" onPointerDown={() => setPanel(null)}>
         {tv && runout ? <TvRunout game={game} odds={tvOdds} /> : <div className="felt" data-aim={aim?.kind}>
-          {tv ? <div className="tvCenter" data-result={tvWinners.length > 0}>
-            {tvWinners.length > 0 ? <TvVictory winners={tvWinners} board={board} rabbit={rabbit} bigBlind={game.bigBlind} /> : hand > 0 ? <>
+          {tv ? <div className="tvCenter" data-result={winners.length > 0}>
+            {winners.length > 0 ? <TvVictory winners={winners} board={board} rabbit={rabbit} bigBlind={game.bigBlind} /> : hand > 0 ? <>
               <div className="tvPot">
                 <Chips stack={pot} />
                 <b>{t('Банк')} <strong>{pot} ♦</strong></b>
@@ -1135,7 +1139,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
           </div> : hand ? <><b key={'pot'+pot} className="pot">{idle
             ? winner ? <><span>♛ {winner.name}</span><em>{winner.amount} ♦</em></> : t('Победителей · ') + game.winners.length
             : <><span>{t('Банк')}</span>{' '}<em>{pot} ♦</em></>}</b>
-            <Cards key={hand} cards={board} rabbit={rabbit} />
+            <Cards key={hand} cards={board} rabbit={rabbit} best={boardBest?.size ? boardBest : undefined} />
             {rabbit.length > 0 && <span role="status" className="rabbitResult" data-count={rabbit.length}>
               🐇 {hypothetical ? t('Было бы · ') + hypothetical : t('Докрутка карт')}
             </span>}</> :
@@ -1146,7 +1150,7 @@ export default function Club({ tv = false }: { tv?: boolean }) {
             const suffix = p.name.match(/\d{1,3}$/)?.[0] ?? '';
             const longStack = p.stack >= 10000;
             const payout = game.winners.find(w => w.id === p.id);
-            const tvBest = tvWinners.find(w => w.id === p.id)?.combo.best;
+            const best = winners.find(w => w.id === p.id)?.combo.best;
             const message = speech.find(item => item.from === p.id);
             const spectator = !p.stack && (idle || !p.cards.length);
             const badge = p.away ? t('Отошёл') : p.sittingOut && (idle || !p.cards.length) ? t('На паузе') : spectator ? t('Зритель') : !idle && !p.cards.length ? t('Со следующей раздачи') : idle ? '' : p.folded ? t('Пас') :
@@ -1155,24 +1159,27 @@ export default function Club({ tv = false }: { tv?: boolean }) {
             return <Seat key={p.id} id={'seat' + p.id} className="seat"
             data-pos={position} data-lower={position === 0 || position === 1 || position === 5}
             data-speaking={Boolean(message)} title={message?.text} data-won={Boolean(payout)} data-active={turn === p.id}
-            data-folded={tv ? !idle && p.folded : undefined}
+            data-folded={!idle && p.folded}
             disabled={tv ? undefined : !aim || p.id === me}
             onClick={tv ? undefined : () => toss(p.id)}>
-            <Cards key={hand} cards={p.cards} shown={p.id === me ? p.shown : 0} best={tvBest?.length ? new Set(tvBest) : undefined} />
+            <Cards key={hand} cards={p.cards} shown={p.id === me ? p.shown : 0} best={best?.length ? new Set(best) : undefined} />
             {!tv && <b className="avatar">{payout ? '♛' : faces[p.id % 6]}</b>}
             <span className="bankroll">
               <Chips stack={p.stack} />
               <span className="identity">
                 <strong title={p.name}><span>{p.name.slice(0, p.name.length - suffix.length)}</span>{suffix}{longStack && p.id === me && t(' · Вы')}</strong>
-                <span className="balance" data-long={longStack}>{tv ? <span key={`${hand}/${p.stack}`} className="tvStack" data-stack={p.stack}>{p.stack}</span> : p.stack}{!longStack && (p.id === me ? t(' ♦ Вы') : ' ♦')}</span>
+                <span className="balance" data-long={longStack}>
+                  <span key={`${hand}/${p.stack}`} className="stackAmount" data-stack={p.stack}>{p.stack}</span>
+                  {!longStack && (p.id === me ? t(' ♦ Вы') : ' ♦')}
+                </span>
               </span>
             </span>
             <span className="positions">
-              {game.dealer === p.id && <i className={tv ? 'tvDealer' : undefined} title={t('Дилер')}>D</i>}
+              {game.dealer === p.id && <i className="dealerChip" title={t('Дилер')}>D</i>}
               {game.sb === p.id && <i data-position="sb" title={t('Малый блайнд')}>SB</i>}
               {game.bb === p.id && <i data-position="bb" title={t('Большой блайнд')}>BB</i>}
             </span>
-            {tv && turn === p.id && game.seconds > 0 && <TvShotClock seconds={game.seconds} />}
+            {turn === p.id && game.seconds > 0 && <ShotClock seconds={game.seconds} />}
             {p.bet > 0 ? <small key={hand + '-' + board.length} className="wager" data-kind={lastMove?.kind} aria-label={t('Ставка ') + p.name + ' · ' + p.bet}>
               <Chips stack={p.bet} bets={game.events.filter(e => e.from === p.id && e.hand === hand &&
                 e.street === board.length && e.amount > 0 && e.kind !== 'credit' && e.kind !== 'win')} />
